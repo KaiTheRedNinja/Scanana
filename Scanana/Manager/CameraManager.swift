@@ -10,23 +10,27 @@ import AVFoundation
 import Dispatch
 
 // camera capture code from https://swiftprogramming.com/camera-swiftui/
-@Observable
 class CameraManager: NSObject {
     // 1. The main capture session
     let session = AVCaptureSession()
+    // The delegate to send frames to
+    var delegate: any CameraManagerDelegate?
 
     // 2. Output for taking photos
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
 
     // 3. States for the UI
-    var isCameraAuthorized = false
-    var capturedImage: Data?
+    var isCameraAuthorized = false {
+        didSet {
+            delegate?.cameraAuthorizationChanged(authorized: isCameraAuthorized)
+        }
+    }
 
     // Dedicated thread to avoid blocking the User Interface
     private let sessionQueue = DispatchQueue(label: "com.yourdomain.cameraQueue")
 
-    override init() {
+    init(delegate: any CameraManagerDelegate? = nil) {
         super.init()
         checkPermissions()
     }
@@ -117,15 +121,20 @@ class CameraManager: NSObject {
     }
 }
 
+protocol CameraManagerDelegate {
+    func cameraAuthorizationChanged(authorized: Bool)
+    func frameWasCaptured(_ image: CGImage)
+}
+
 // Delegate implementation to receive the photo
 nonisolated extension CameraManager: AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
-    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        guard let data = photo.fileDataRepresentation() else { return }
-
-        Task { @MainActor in
-            self.capturedImage = data
-        }
-    }
+//    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+//        guard let data = photo.fileDataRepresentation() else { return }
+//
+//        Task { @MainActor in
+//            self.delegate?.frameWasCaptured(data)
+//        }
+//    }
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         // from https://stackoverflow.com/questions/15726761/make-an-uiimage-from-a-cmsamplebuffer
         let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer)
@@ -163,15 +172,9 @@ nonisolated extension CameraManager: AVCapturePhotoCaptureDelegate, AVCaptureVid
         // Unlock the pixel buffer
         CVPixelBufferUnlockBaseAddress(imageBuffer!, CVPixelBufferLockFlags.readOnly);
 
-        // process the bytes from the image
-        guard let cgImage = quartzImage,
-              let data = cgImage.dataProvider?.data, // NOTE: this is CFData, not Data
-              let bytes = CFDataGetBytePtr(data)
-                else {
-            print("Could not get bytes")
-            return
+        guard let quartzImage else { return }
+        Task { @MainActor in
+            self.delegate?.frameWasCaptured(quartzImage)
         }
-
-        // TODO: any ML stuff to the camera
     }
 }
