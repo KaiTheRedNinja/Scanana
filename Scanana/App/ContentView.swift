@@ -8,46 +8,43 @@
 import SwiftUI
 
 struct ContentView: View {
-//    @State var cameraManager: CameraManager = .init()
+    @State var docManager: DocumentSegmentFinder = .init()
 
     var body: some View {
-//        ZStack {
-//            Color.black
-//
-//            if cameraManager.isCameraAuthorized {
-//                // preview view
-//                CameraPreviewView(session: cameraManager.session)
-//                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-//                    .onAppear {
-//                        cameraManager.startSession()
-//                    }
-//                    .onDisappear {
-//                        cameraManager.stopSession()
-//                    }
-//            } else {
-//                // Denied Permissions Screen
-//                VStack(spacing: 20) {
-//                    Image(systemName: "camera.slash")
-//                        .font(.system(size: 50))
-//                        .foregroundColor(.gray)
-//                    Text("No camera access")
-//                        .font(.title3)
-//                        .foregroundColor(.white)
-//                    Text("Please enable access in Settings.")
-//                        .foregroundColor(.gray)
-//                }
-//            }
-//        }
-//        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        DocumentScannerView { scan in
-            print("Successful scan: \(scan)")
-        } onFailOrCancel: { error in
-            if let error {
-                print("Failed to scan: \(error)")
+        ZStack {
+            Color.black
+
+            if docManager.isCameraAuthorized {
+                // preview view
+                CameraPreviewView(session: docManager.camera.session)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onAppear {
+                        docManager.camera.startSession()
+                    }
+                    .onDisappear {
+                        docManager.camera.stopSession()
+                    }
+                    .overlay {
+                        if let quad = docManager.currentQuad {
+                            NormalizedQuadShape(quad: quad)
+                                .stroke(Color.blue, lineWidth: 3)
+                        }
+                    }
             } else {
-                print("User cancelled")
+                // Denied Permissions Screen
+                VStack(spacing: 20) {
+                    Image(systemName: "camera.slash")
+                        .font(.system(size: 50))
+                        .foregroundColor(.gray)
+                    Text("No camera access")
+                        .font(.title3)
+                        .foregroundColor(.white)
+                    Text("Please enable access in Settings.")
+                        .foregroundColor(.gray)
+                }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

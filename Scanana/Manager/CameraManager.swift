@@ -31,6 +31,7 @@ class CameraManager: NSObject {
     private let sessionQueue = DispatchQueue(label: "com.yourdomain.cameraQueue")
 
     init(delegate: any CameraManagerDelegate? = nil) {
+        self.delegate = delegate
         super.init()
         checkPermissions()
     }
