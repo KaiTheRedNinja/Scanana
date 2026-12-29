@@ -22,6 +22,12 @@ struct ContentView: View {
                             NormalizedQuadShape(quad: quad)
                                 .stroke(Color.blue, lineWidth: 3)
                         }
+                        if let crop = docManager.currentCrop {
+                            Image(uiImage: crop)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 200, height: 200)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear {

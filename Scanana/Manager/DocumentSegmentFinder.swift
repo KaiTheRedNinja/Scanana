@@ -7,6 +7,8 @@
 
 import Vision
 import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 @Observable
 class DocumentSegmentFinder: CameraManagerDelegate {
@@ -14,11 +16,14 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     var isCameraAuthorized: Bool
 
     private var segmentationTask: Task<Void, Never>?
+    private var context: CIContext
     var currentQuad: NormalizedQuad?
+    var currentCrop: UIImage?
 
     init() {
         self.camera = nil
         self.isCameraAuthorized = false
+        self.context = CIContext()
 
         self.camera = CameraManager(delegate: self)
     }
@@ -31,7 +36,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             defer { self.segmentationTask = nil }
             let request = DetectDocumentSegmentationRequest()
             do {
-                let result = try await request.perform(on: image, orientation: .rightMirrored)
+                let result = try await request.perform(on: image, orientation: .up)
                 guard let result else {
                     currentQuad = nil
                     return
@@ -41,7 +46,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
                     topRight: result.topRight,
                     btmLeft: result.bottomLeft,
                     btmRight: result.bottomRight
-                ))
+                ), image: image)
             } catch {
                 print("Error getting quads: \(error)")
             }
@@ -49,10 +54,37 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     }
 
     @MainActor
-    func processIncomingQuad(newQuad: NormalizedQuad) {
+    func processIncomingQuad(newQuad: NormalizedQuad, image: CGImage) {
         withAnimation(.interpolatingSpring) {
             currentQuad = newQuad
         }
+
+        // process the image using core image
+        let ciImage = CIImage(cgImage: image)
+
+        // use perspective correction filter
+        let filter = CIFilter.perspectiveCorrection()
+
+        // set up the filter
+        filter.inputImage = ciImage
+        filter.topLeft = newQuad.topLeft.denormalise(using: ciImage.extent, flipYAxis: false)
+        filter.topRight = newQuad.topRight.denormalise(using: ciImage.extent, flipYAxis: false)
+        filter.bottomLeft = newQuad.btmLeft.denormalise(using: ciImage.extent, flipYAxis: false)
+        filter.bottomRight = newQuad.btmRight.denormalise(using: ciImage.extent, flipYAxis: false)
+
+        // use it?
+        guard let output = filter.outputImage else {
+            print("Could not apply filter")
+            return
+        }
+
+        // convert back
+        let outputImage = context.createCGImage(output, from: output.extent)
+        guard let outputImage else {
+            print("Could not create output image")
+            return
+        }
+        currentCrop = UIImage(cgImage: outputImage, scale: 1, orientation: .right)
     }
 }
 
@@ -92,6 +124,24 @@ extension NormalizedPoint: @retroactive AdditiveArithmetic {
             x: x * scale,
             y: y * scale,
         )
+    }
+
+    func flipXY() -> NormalizedPoint {
+        .init(x: y, y: x)
+    }
+
+    func denormalise(using rect: CGRect, flipYAxis: Bool) -> CGPoint {
+        if flipYAxis {
+            CGPoint(
+                x: rect.minX + x*rect.width,
+                y: rect.maxY - y*rect.height // inverse y-axis
+            )
+        } else {
+            CGPoint(
+                x: rect.minX + x*rect.width,
+                y: rect.minY + y*rect.height // keep y axis the same
+            )
+        }
     }
 }
 
@@ -148,10 +198,10 @@ struct NormalizedQuadShape: Shape, Animatable {
     }
 
     func path(in rect: CGRect) -> Path {
-        let topLeft = denormalise(point: quad.topLeft, using: rect)
-        let topRight = denormalise(point: quad.topRight, using: rect)
-        let btmLeft = denormalise(point: quad.btmLeft, using: rect)
-        let btmRight = denormalise(point: quad.btmRight, using: rect)
+        let topLeft = quad.topLeft.flipXY().denormalise(using: rect, flipYAxis: false)
+        let topRight = quad.topRight.flipXY().denormalise(using: rect, flipYAxis: false)
+        let btmLeft = quad.btmLeft.flipXY().denormalise(using: rect, flipYAxis: false)
+        let btmRight = quad.btmRight.flipXY().denormalise(using: rect, flipYAxis: false)
 
         var path = Path()
         path.move(to: topLeft)
@@ -161,19 +211,5 @@ struct NormalizedQuadShape: Shape, Animatable {
         path.addLine(to: topLeft)
         path.closeSubpath()
         return path
-    }
-
-    private func denormalise(point: NormalizedPoint, using rect: CGRect, flipAxis: Bool = false) -> CGPoint {
-        if flipAxis {
-            CGPoint(
-                x: rect.minX + point.y*rect.width,
-                y: rect.minY + point.x*rect.height
-            )
-        } else {
-            CGPoint(
-                x: rect.minX + point.x*rect.width,
-                y: rect.minY + point.y*rect.height
-            )
-        }
     }
 }
