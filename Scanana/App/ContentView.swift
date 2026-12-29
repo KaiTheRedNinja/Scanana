@@ -17,18 +17,18 @@ struct ContentView: View {
             if docManager.isCameraAuthorized {
                 // preview view
                 CameraPreviewView(session: docManager.camera.session)
+                    .overlay {
+                        if let quad = docManager.currentQuad {
+                            NormalizedQuadShape(quad: quad)
+                                .stroke(Color.blue, lineWidth: 3)
+                        }
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear {
                         docManager.camera.startSession()
                     }
                     .onDisappear {
                         docManager.camera.stopSession()
-                    }
-                    .overlay {
-                        if let quad = docManager.currentQuad {
-                            NormalizedQuadShape(quad: quad)
-                                .stroke(Color.blue, lineWidth: 3)
-                        }
                     }
             } else {
                 // Denied Permissions Screen

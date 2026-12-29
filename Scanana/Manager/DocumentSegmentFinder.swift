@@ -7,7 +7,6 @@
 
 import Vision
 import SwiftUI
-import Collections
 
 @Observable
 class DocumentSegmentFinder: CameraManagerDelegate {
@@ -16,7 +15,6 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 
     private var segmentationTask: Task<Void, Never>?
     var currentQuad: NormalizedQuad?
-    var priorQuads: Deque<NormalizedQuad> = []
 
     init() {
         self.camera = nil
@@ -33,12 +31,12 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             defer { self.segmentationTask = nil }
             let request = DetectDocumentSegmentationRequest()
             do {
-                let result = try await request.perform(on: image)
+                let result = try await request.perform(on: image, orientation: .rightMirrored)
                 guard let result else {
                     currentQuad = nil
                     return
                 }
-                processIncomingQuad(newQuad: .init(
+                await processIncomingQuad(newQuad: .init(
                     topLeft: result.topLeft,
                     topRight: result.topRight,
                     btmLeft: result.bottomLeft,
@@ -50,15 +48,35 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
     }
 
+    @MainActor
     func processIncomingQuad(newQuad: NormalizedQuad) {
-        priorQuads.append(newQuad)
-        let excess = priorQuads.count - 20
-        if excess > 0 {
-            priorQuads.removeFirst(excess)
+        withAnimation(.interpolatingSpring) {
+            currentQuad = newQuad
         }
-        currentQuad = priorQuads
-            .reduce(NormalizedQuad.zero, +)
-            .scaled(by: 1 / CGFloat(priorQuads.count))
+    }
+}
+
+struct ArbitraryAnimatableData: VectorArithmetic {
+    var values: [Double]
+
+    static var zero: ArbitraryAnimatableData {
+        ArbitraryAnimatableData(values: [])
+    }
+
+    static func + (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
+        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(+))
+    }
+
+    static func - (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
+        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(-))
+    }
+
+    mutating func scale(by rhs: Double) {
+        values = values.map { $0 * rhs }
+    }
+
+    var magnitudeSquared: Double {
+        values.reduce(0) { $0 + $1 * $1 }
     }
 }
 
@@ -77,7 +95,7 @@ extension NormalizedPoint: @retroactive AdditiveArithmetic {
     }
 }
 
-struct NormalizedQuad: Equatable, AdditiveArithmetic {
+struct NormalizedQuad: Hashable, AdditiveArithmetic {
     var topLeft: NormalizedPoint
     var topRight: NormalizedPoint
     var btmLeft: NormalizedPoint
@@ -110,8 +128,24 @@ struct NormalizedQuad: Equatable, AdditiveArithmetic {
     }
 }
 
-struct NormalizedQuadShape: Shape {
+struct NormalizedQuadShape: Shape, Animatable {
     var quad: NormalizedQuad
+
+    var animatableData: ArbitraryAnimatableData {
+        get { .init(values: [
+            quad.topLeft.x, quad.topLeft.y,
+            quad.topRight.x, quad.topRight.y,
+            quad.btmLeft.x, quad.btmLeft.y,
+            quad.btmRight.x, quad.btmRight.y
+        ]) }
+        set {
+            guard newValue.values.count == 8 else { return }
+            quad.topLeft = .init(x: newValue.values[0], y: newValue.values[1])
+            quad.topRight = .init(x: newValue.values[2], y: newValue.values[3])
+            quad.btmLeft = .init(x: newValue.values[4], y: newValue.values[5])
+            quad.btmRight = .init(x: newValue.values[6], y: newValue.values[7])
+        }
+    }
 
     func path(in rect: CGRect) -> Path {
         let topLeft = denormalise(point: quad.topLeft, using: rect)
@@ -129,7 +163,7 @@ struct NormalizedQuadShape: Shape {
         return path
     }
 
-    private func denormalise(point: NormalizedPoint, using rect: CGRect, flipAxis: Bool = true) -> CGPoint {
+    private func denormalise(point: NormalizedPoint, using rect: CGRect, flipAxis: Bool = false) -> CGPoint {
         if flipAxis {
             CGPoint(
                 x: rect.minX + point.y*rect.width,
