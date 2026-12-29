@@ -7,6 +7,7 @@
 
 import Vision
 import SwiftUI
+import Collections
 
 @Observable
 class DocumentSegmentFinder: CameraManagerDelegate {
@@ -15,6 +16,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 
     private var segmentationTask: Task<Void, Never>?
     var currentQuad: NormalizedQuad?
+    var priorQuads: Deque<NormalizedQuad> = []
 
     init() {
         self.camera = nil
@@ -36,75 +38,80 @@ class DocumentSegmentFinder: CameraManagerDelegate {
                     currentQuad = nil
                     return
                 }
-                withAnimation(.default) {
-                    currentQuad = .init(
-                        topLeft: result.topLeft,
-                        topRight: result.topRight,
-                        btmLeft: result.bottomLeft,
-                        btmRight: result.bottomRight
-                    )
-                }
+                processIncomingQuad(newQuad: .init(
+                    topLeft: result.topLeft,
+                    topRight: result.topRight,
+                    btmLeft: result.bottomLeft,
+                    btmRight: result.bottomRight
+                ))
             } catch {
                 print("Error getting quads: \(error)")
             }
         }
     }
-}
 
-struct ArbitraryAnimatableData: VectorArithmetic {
-    var values: [Double]
-
-    static var zero: ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: [])
-    }
-
-    static func + (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(+))
-    }
-
-    static func - (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(-))
-    }
-
-    mutating func scale(by rhs: Double) {
-        values = values.map { $0 * rhs }
-    }
-
-    var magnitudeSquared: Double {
-        values.reduce(0) { $0 + $1 * $1 }
+    func processIncomingQuad(newQuad: NormalizedQuad) {
+        priorQuads.append(newQuad)
+        let excess = priorQuads.count - 20
+        if excess > 0 {
+            priorQuads.removeFirst(excess)
+        }
+        currentQuad = priorQuads
+            .reduce(NormalizedQuad.zero, +)
+            .scaled(by: 1 / CGFloat(priorQuads.count))
     }
 }
 
-struct NormalizedQuad: Equatable, Animatable {
+extension NormalizedPoint: @retroactive AdditiveArithmetic {
+    public static func + (lhs: NormalizedPoint, rhs: NormalizedPoint) -> NormalizedPoint {
+        .init(x: lhs.x + rhs.x, y: lhs.y + rhs.y)
+    }
+    public static func - (lhs: NormalizedPoint, rhs: NormalizedPoint) -> NormalizedPoint {
+        .init(x: lhs.x - rhs.x, y: lhs.y - rhs.y)
+    }
+    func scaled(by scale: CGFloat) -> NormalizedPoint {
+        .init(
+            x: x * scale,
+            y: y * scale,
+        )
+    }
+}
+
+struct NormalizedQuad: Equatable, AdditiveArithmetic {
     var topLeft: NormalizedPoint
     var topRight: NormalizedPoint
     var btmLeft: NormalizedPoint
     var btmRight: NormalizedPoint
 
-    var animatableData: ArbitraryAnimatableData {
-        get { .init(values: [
-            topLeft.x, topLeft.y,
-            topRight.x, topRight.y,
-            btmLeft.x, btmLeft.y,
-            btmRight.x, btmRight.y
-        ]) }
-        set {
-            guard newValue.values.count == 8 else { return }
-            topLeft = .init(x: newValue.values[0], y: newValue.values[1])
-            topRight = .init(x: newValue.values[2], y: newValue.values[3])
-            btmLeft = .init(x: newValue.values[4], y: newValue.values[5])
-            btmRight = .init(x: newValue.values[6], y: newValue.values[7])
-        }
+    static let zero: NormalizedQuad = .init(topLeft: .zero, topRight: .zero, btmLeft: .zero, btmRight: .zero)
+    static func + (lhs: NormalizedQuad, rhs: NormalizedQuad) -> NormalizedQuad {
+        .init(
+            topLeft: lhs.topLeft + rhs.topLeft,
+            topRight: lhs.topRight + rhs.topRight,
+            btmLeft: lhs.btmLeft + rhs.btmLeft,
+            btmRight: lhs.btmRight + rhs.btmRight
+        )
+    }
+    static func - (lhs: NormalizedQuad, rhs: NormalizedQuad) -> NormalizedQuad {
+        .init(
+            topLeft: lhs.topLeft - rhs.topLeft,
+            topRight: lhs.topRight - rhs.topRight,
+            btmLeft: lhs.btmLeft - rhs.btmLeft,
+            btmRight: lhs.btmRight - rhs.btmRight
+        )
+    }
+    func scaled(by scale: CGFloat) -> NormalizedQuad {
+        .init(
+            topLeft: topLeft.scaled(by: scale),
+            topRight: topRight.scaled(by: scale),
+            btmLeft: btmLeft.scaled(by: scale),
+            btmRight: btmRight.scaled(by: scale)
+        )
     }
 }
 
-struct NormalizedQuadShape: Shape, Animatable {
+struct NormalizedQuadShape: Shape {
     var quad: NormalizedQuad
-
-    var animatableData: ArbitraryAnimatableData {
-        get { quad.animatableData }
-        set { quad.animatableData = newValue }
-    }
 
     func path(in rect: CGRect) -> Path {
         let topLeft = denormalise(point: quad.topLeft, using: rect)

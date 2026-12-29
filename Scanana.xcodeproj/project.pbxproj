@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9343BCA930E3BD1500A2C9F4 /* Collections in Frameworks */ = {isa = PBXBuildFile; productRef = 9343BCA830E3BD1500A2C9F4 /* Collections */; };
+		9343BCAB30E3BD1500A2C9F4 /* OrderedCollections in Frameworks */ = {isa = PBXBuildFile; productRef = 9343BCAA30E3BD1500A2C9F4 /* OrderedCollections */; };
 		937192C830E290650016185C /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 937192C730E290650016185C /* README.md */; };
 /* End PBXBuildFile section */
 
@@ -28,6 +30,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9343BCAB30E3BD1500A2C9F4 /* OrderedCollections in Frameworks */,
+				9343BCA930E3BD1500A2C9F4 /* Collections in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +75,8 @@
 			);
 			name = Scanana;
 			packageProductDependencies = (
+				9343BCA830E3BD1500A2C9F4 /* Collections */,
+				9343BCAA30E3BD1500A2C9F4 /* OrderedCollections */,
 			);
 			productName = Scanana;
 			productReference = 9386CE412C88815D00C87316 /* Scanana.app */;
@@ -102,6 +108,7 @@
 			mainGroup = 9386CE382C88815D00C87316;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				9343BCA730E3BD1500A2C9F4 /* XCRemoteSwiftPackageReference "swift-collections" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9386CE422C88815D00C87316 /* Products */;
@@ -342,6 +349,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		9343BCA730E3BD1500A2C9F4 /* XCRemoteSwiftPackageReference "swift-collections" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-collections.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.7.8;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		9343BCA830E3BD1500A2C9F4 /* Collections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9343BCA730E3BD1500A2C9F4 /* XCRemoteSwiftPackageReference "swift-collections" */;
+			productName = Collections;
+		};
+		9343BCAA30E3BD1500A2C9F4 /* OrderedCollections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9343BCA730E3BD1500A2C9F4 /* XCRemoteSwiftPackageReference "swift-collections" */;
+			productName = OrderedCollections;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9386CE392C88815D00C87316 /* Project object */;
 }
