@@ -4,9 +4,9 @@ A quick, light, and simple document scanner
 This project used to be a macOS text scanning utility, but that purpose turned out to be something I didn't quite need, and was also long superceded by extensions in utilities like Raycast or Vorssaint. Instead, I'm reusing the name (and whatever code I can keep) to create an iOS document scanner, because I feel like learning about basic OCR and image warping APIs would be nice.
 
 ## Todo List
-- [ ] Camera access
-- [ ] Feeding the camera feed to a quadrilateral identifying model
-- [ ] Warping the image given the quadrilateral
+- [x] Camera access
+- [x] Feeding the camera feed to a quadrilateral identifying model
+- [x] Warping the image given the quadrilateral
 - [ ] Auto-capture
 - [ ] Exporting images as a series of images or as a PDF
 
