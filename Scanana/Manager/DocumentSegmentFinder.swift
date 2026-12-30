@@ -40,7 +40,10 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     func frameWasCaptured(_ image: CGImage) {
         // change percent done of current auto capture state
         if let firstFrame = autoCaptureState.recentFrames.first {
-            autoCaptureState.percentDone = max(0, min(Date.now.timeIntervalSince(firstFrame.captureDate) / recentFrameDuration, 1))
+            let stdevScalingFactor = log(autoCaptureState.currentStdev) / log(autoCaptureThreshold)
+            autoCaptureState.percentDone = max(0, min(1,
+                Date.now.timeIntervalSince(firstFrame.captureDate) / recentFrameDuration * stdevScalingFactor,
+            ))
         }
 
         guard segmentationTask?.isCancelled != false else { return } // must not be running a task right now
@@ -125,6 +128,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
 
         print("Total stdev for the last 1 second: \(totalStdev) across \(frameCount) samples")
+        autoCaptureState.currentStdev = totalStdev
 
         if totalStdev < autoCaptureThreshold {
             if autoCaptureState.meetsMinimumDuration {
@@ -134,8 +138,8 @@ class DocumentSegmentFinder: CameraManagerDelegate {
                 print("Not enough samples!")
             }
         } else {
-            print("Resetting")
-            autoCaptureState = .zero
+            print("Doesn't meet threshold, no picture being taken")
+//            autoCaptureState = .zero
         }
     }
 
@@ -165,8 +169,9 @@ struct AutoCaptureState {
     var recentFrames: Deque<CapturedFrame>
     var meetsMinimumDuration: Bool
     var percentDone: CGFloat
+    var currentStdev: CGFloat
 
-    static let zero = AutoCaptureState(recentFrames: [], meetsMinimumDuration: false, percentDone: 0)
+    static let zero = AutoCaptureState(recentFrames: [], meetsMinimumDuration: false, percentDone: 0, currentStdev: 1)
 
     mutating func add(newFrame: CapturedFrame) {
         recentFrames.append(newFrame)
