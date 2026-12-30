@@ -17,8 +17,9 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 
     private var segmentationTask: Task<Void, Never>?
     private var context: CIContext
-    var currentQuad: NormalizedQuad?
-    var currentCrop: UIImage?
+    var currentFrame: CapturedFrame?
+
+    var capturedImages: [CapturedFrame] = []
 
     init() {
         self.camera = nil
@@ -38,7 +39,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             do {
                 let result = try await request.perform(on: image, orientation: .up)
                 guard let result else {
-                    currentQuad = nil
+                    currentFrame = nil
                     return
                 }
                 await processIncomingQuad(newQuad: .init(
@@ -55,10 +56,6 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 
     @MainActor
     func processIncomingQuad(newQuad: NormalizedQuad, image: CGImage) {
-        withAnimation(.interpolatingSpring) {
-            currentQuad = newQuad
-        }
-
         // process the image using core image
         let ciImage = CIImage(cgImage: image)
 
@@ -84,8 +81,25 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             print("Could not create output image")
             return
         }
-        currentCrop = UIImage(cgImage: outputImage, scale: 1, orientation: .right)
+
+        currentFrame = .init(
+            rawFrame: image,
+            quad: newQuad,
+            crop: UIImage(cgImage: outputImage, scale: 1, orientation: .right)
+        )
     }
+
+    func capture() {
+        guard let currentFrame else { return }
+        capturedImages.append(currentFrame)
+    }
+}
+
+struct CapturedFrame: Identifiable {
+    var id: UUID = .init()
+    var rawFrame: CGImage
+    var quad: NormalizedQuad
+    var crop: UIImage
 }
 
 struct ArbitraryAnimatableData: VectorArithmetic {
@@ -210,6 +224,7 @@ struct NormalizedQuadShape: Shape, Animatable {
         path.addLine(to: btmLeft)
         path.addLine(to: topLeft)
         path.closeSubpath()
+
         return path
     }
 }

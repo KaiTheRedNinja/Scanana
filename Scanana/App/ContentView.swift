@@ -9,6 +9,9 @@ import SwiftUI
 
 struct ContentView: View {
     @State var docManager: DocumentSegmentFinder = .init()
+    @Namespace var namespace
+
+    @State var isCapturing: Bool = false
 
     var body: some View {
         ZStack {
@@ -18,15 +21,21 @@ struct ContentView: View {
                 // preview view
                 CameraPreviewView(session: docManager.camera.session)
                     .overlay {
-                        if let quad = docManager.currentQuad {
-                            NormalizedQuadShape(quad: quad)
+                        if let frame = docManager.currentFrame {
+                            NormalizedQuadShape(quad: frame.quad)
                                 .stroke(Color.blue, lineWidth: 3)
-                        }
-                        if let crop = docManager.currentCrop {
-                            Image(uiImage: crop)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 200, height: 200)
+                                .animation(.interpolatingSpring, value: frame.quad)
+
+                            if !isCapturing {
+                                Image(uiImage: frame.crop)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .matchedGeometryEffect(id: frame.id, in: namespace)
+                                    .frame(width: 200, height: 200)
+                                    .onTapGesture {
+                                        capture()
+                                    }
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -49,8 +58,31 @@ struct ContentView: View {
                         .foregroundColor(.gray)
                 }
             }
+
+            ZStack {
+                let totalCount = docManager.capturedImages.count
+                ForEach(docManager.capturedImages.enumerated(), id: \.element.id) { (index, frame) in
+                    Image(uiImage: frame.crop)
+                        .resizable()
+                        .scaledToFit()
+                        .matchedGeometryEffect(id: frame.id, in: namespace)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .frame(width: 50, height: 50)
+                        .rotationEffect(.degrees(15 * CGFloat(totalCount - index - 1)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    func capture() {
+        withAnimation {
+            isCapturing = true
+            docManager.capture()
+        } completion: {
+            isCapturing = false
+        }
     }
 }
 
