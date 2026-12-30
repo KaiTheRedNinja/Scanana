@@ -62,16 +62,21 @@ struct ContentView: View {
             ZStack {
                 let totalCount = docManager.capturedImages.count
                 ForEach(docManager.capturedImages.enumerated(), id: \.element.id) { (index, frame) in
+                    let distFromTop = CGFloat(totalCount - index - 1)
+
                     Image(uiImage: frame.crop)
                         .resizable()
                         .scaledToFit()
                         .matchedGeometryEffect(id: frame.id, in: namespace)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                         .frame(width: 50, height: 50)
-                        .rotationEffect(.degrees(15 * CGFloat(totalCount - index - 1)))
+                        .rotationEffect(.degrees(15 * distFromTop))
+                        .shadow(radius: 10)
+                        .scaleEffect(pow(0.9, distFromTop))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
