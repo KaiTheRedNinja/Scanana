@@ -7,8 +7,12 @@
 
 import Vision
 import SwiftUI
+import Collections
 import CoreImage
 import CoreImage.CIFilterBuiltins
+
+let recentFrameDuration: TimeInterval = 1
+let autoCaptureThreshold: CGFloat = 0.0005
 
 @Observable
 class DocumentSegmentFinder: CameraManagerDelegate {
@@ -18,7 +22,9 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     private var segmentationTask: Task<Void, Never>?
     private var context: CIContext
     var currentFrame: CapturedFrame?
+    var isCapturing: Bool = false
 
+    var autoCaptureState: AutoCaptureState = .zero
     var capturedImages: [CapturedFrame] = []
 
     init() {
@@ -32,6 +38,11 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     func cameraAuthorizationChanged(authorized: Bool) { isCameraAuthorized = authorized }
 
     func frameWasCaptured(_ image: CGImage) {
+        // change percent done of current auto capture state
+        if let firstFrame = autoCaptureState.recentFrames.first {
+            autoCaptureState.percentDone = max(0, min(Date.now.timeIntervalSince(firstFrame.captureDate) / recentFrameDuration, 1))
+        }
+
         guard segmentationTask?.isCancelled != false else { return } // must not be running a task right now
         segmentationTask = Task {
             defer { self.segmentationTask = nil }
@@ -82,149 +93,91 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             return
         }
 
-        currentFrame = .init(
+        let newFrame = CapturedFrame(
             rawFrame: image,
             quad: newQuad,
             crop: UIImage(cgImage: outputImage, scale: 1, orientation: .right)
         )
+        currentFrame = newFrame
+        autoCaptureState.add(newFrame: newFrame)
+
+        decideToAutoCapture()
+    }
+
+    func decideToAutoCapture() {
+        guard autoCaptureState.meetsMinimumDuration, !isCapturing else { return }
+
+        // decide if we want to auto capture. auto capture happens if the standard deviation of the position of each of the four corners
+        // (in normalised terms) does not exceed a given threshold over 1 second.
+        var totalStdev: CGFloat = 0
+        let paths: [KeyPath<NormalizedQuad, CGFloat>] = [
+            \.topLeft.x, \.topLeft.y,
+             \.topRight.x, \.topRight.y,
+             \.btmLeft.x, \.btmLeft.y,
+             \.btmRight.x, \.btmRight.y,
+        ]
+        let frameCount = CGFloat(autoCaptureState.recentFrames.count)
+        for path in paths {
+            let mean = autoCaptureState.recentFrames.reduce(CGFloat.zero) { $0 + $1.quad[keyPath: path] } / frameCount
+            let variance = autoCaptureState.recentFrames.reduce(CGFloat.zero) { $0 + ($1.quad[keyPath: path] - mean)*($1.quad[keyPath: path] - mean) } / frameCount
+            totalStdev += variance
+        }
+
+        print("Total stdev for the last 1 second: \(totalStdev) across \(frameCount) samples")
+
+        if totalStdev < autoCaptureThreshold {
+            print("Capturing!")
+            capture()
+        } else {
+            print("Resetting")
+            autoCaptureState = .zero
+        }
     }
 
     func capture() {
         guard let currentFrame else { return }
-        capturedImages.append(currentFrame)
+
+        withAnimation(.bouncy) {
+            isCapturing = true
+            capturedImages.append(currentFrame)
+        } completion: { [weak self] in
+            guard let self else { return }
+            isCapturing = false
+            autoCaptureState = .zero
+        }
     }
 }
 
 struct CapturedFrame: Identifiable {
     var id: UUID = .init()
+    var captureDate: Date = .now
     var rawFrame: CGImage
     var quad: NormalizedQuad
     var crop: UIImage
 }
 
-struct ArbitraryAnimatableData: VectorArithmetic {
-    var values: [Double]
+struct AutoCaptureState {
+    var recentFrames: Deque<CapturedFrame>
+    var meetsMinimumDuration: Bool
+    var percentDone: CGFloat
 
-    static var zero: ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: [])
-    }
+    static let zero = AutoCaptureState(recentFrames: [], meetsMinimumDuration: false, percentDone: 0)
 
-    static func + (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(+))
-    }
-
-    static func - (lhs: ArbitraryAnimatableData, rhs: ArbitraryAnimatableData) -> ArbitraryAnimatableData {
-        ArbitraryAnimatableData(values: zip(lhs.values, rhs.values).map(-))
-    }
-
-    mutating func scale(by rhs: Double) {
-        values = values.map { $0 * rhs }
-    }
-
-    var magnitudeSquared: Double {
-        values.reduce(0) { $0 + $1 * $1 }
+    mutating func add(newFrame: CapturedFrame) {
+        recentFrames.append(newFrame)
+        let removedCount = recentFrames.removeFirst(where: { Date.now.timeIntervalSince($0.captureDate) > recentFrameDuration })
+        if removedCount > 0 { meetsMinimumDuration = true }
     }
 }
 
-extension NormalizedPoint: @retroactive AdditiveArithmetic {
-    public static func + (lhs: NormalizedPoint, rhs: NormalizedPoint) -> NormalizedPoint {
-        .init(x: lhs.x + rhs.x, y: lhs.y + rhs.y)
-    }
-    public static func - (lhs: NormalizedPoint, rhs: NormalizedPoint) -> NormalizedPoint {
-        .init(x: lhs.x - rhs.x, y: lhs.y - rhs.y)
-    }
-    func scaled(by scale: CGFloat) -> NormalizedPoint {
-        .init(
-            x: x * scale,
-            y: y * scale,
-        )
-    }
-
-    func flipXY() -> NormalizedPoint {
-        .init(x: y, y: x)
-    }
-
-    func denormalise(using rect: CGRect, flipYAxis: Bool) -> CGPoint {
-        if flipYAxis {
-            CGPoint(
-                x: rect.minX + x*rect.width,
-                y: rect.maxY - y*rect.height // inverse y-axis
-            )
-        } else {
-            CGPoint(
-                x: rect.minX + x*rect.width,
-                y: rect.minY + y*rect.height // keep y axis the same
-            )
+extension Deque {
+    @discardableResult
+    mutating func removeFirst<E: Error>(where shouldBeRemoved: (Element) throws(E) -> Bool) throws(E) -> Int {
+        var cursor = 0
+        while cursor < self.count, try shouldBeRemoved(self[cursor]) {
+            cursor += 1
         }
-    }
-}
-
-struct NormalizedQuad: Hashable, AdditiveArithmetic {
-    var topLeft: NormalizedPoint
-    var topRight: NormalizedPoint
-    var btmLeft: NormalizedPoint
-    var btmRight: NormalizedPoint
-
-    static let zero: NormalizedQuad = .init(topLeft: .zero, topRight: .zero, btmLeft: .zero, btmRight: .zero)
-    static func + (lhs: NormalizedQuad, rhs: NormalizedQuad) -> NormalizedQuad {
-        .init(
-            topLeft: lhs.topLeft + rhs.topLeft,
-            topRight: lhs.topRight + rhs.topRight,
-            btmLeft: lhs.btmLeft + rhs.btmLeft,
-            btmRight: lhs.btmRight + rhs.btmRight
-        )
-    }
-    static func - (lhs: NormalizedQuad, rhs: NormalizedQuad) -> NormalizedQuad {
-        .init(
-            topLeft: lhs.topLeft - rhs.topLeft,
-            topRight: lhs.topRight - rhs.topRight,
-            btmLeft: lhs.btmLeft - rhs.btmLeft,
-            btmRight: lhs.btmRight - rhs.btmRight
-        )
-    }
-    func scaled(by scale: CGFloat) -> NormalizedQuad {
-        .init(
-            topLeft: topLeft.scaled(by: scale),
-            topRight: topRight.scaled(by: scale),
-            btmLeft: btmLeft.scaled(by: scale),
-            btmRight: btmRight.scaled(by: scale)
-        )
-    }
-}
-
-struct NormalizedQuadShape: Shape, Animatable {
-    var quad: NormalizedQuad
-
-    var animatableData: ArbitraryAnimatableData {
-        get { .init(values: [
-            quad.topLeft.x, quad.topLeft.y,
-            quad.topRight.x, quad.topRight.y,
-            quad.btmLeft.x, quad.btmLeft.y,
-            quad.btmRight.x, quad.btmRight.y
-        ]) }
-        set {
-            guard newValue.values.count == 8 else { return }
-            quad.topLeft = .init(x: newValue.values[0], y: newValue.values[1])
-            quad.topRight = .init(x: newValue.values[2], y: newValue.values[3])
-            quad.btmLeft = .init(x: newValue.values[4], y: newValue.values[5])
-            quad.btmRight = .init(x: newValue.values[6], y: newValue.values[7])
-        }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let topLeft = quad.topLeft.flipXY().denormalise(using: rect, flipYAxis: false)
-        let topRight = quad.topRight.flipXY().denormalise(using: rect, flipYAxis: false)
-        let btmLeft = quad.btmLeft.flipXY().denormalise(using: rect, flipYAxis: false)
-        let btmRight = quad.btmRight.flipXY().denormalise(using: rect, flipYAxis: false)
-
-        var path = Path()
-        path.move(to: topLeft)
-        path.addLine(to: topRight)
-        path.addLine(to: btmRight)
-        path.addLine(to: btmLeft)
-        path.addLine(to: topLeft)
-        path.closeSubpath()
-
-        return path
+        self.removeFirst(cursor)
+        return cursor
     }
 }

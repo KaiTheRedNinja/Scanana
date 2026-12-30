@@ -11,8 +11,6 @@ struct ContentView: View {
     @State var docManager: DocumentSegmentFinder = .init()
     @Namespace var namespace
 
-    @State var isCapturing: Bool = false
-
     var body: some View {
         ZStack {
             Color.black
@@ -26,17 +24,21 @@ struct ContentView: View {
                                 .stroke(Color.blue, lineWidth: 3)
                                 .animation(.interpolatingSpring, value: frame.quad)
 
-                            if !isCapturing {
+                            if !docManager.isCapturing {
                                 Image(uiImage: frame.crop)
                                     .resizable()
                                     .scaledToFit()
                                     .matchedGeometryEffect(id: frame.id, in: namespace)
                                     .frame(width: 200, height: 200)
                                     .onTapGesture {
-                                        capture()
+                                        docManager.capture()
                                     }
                             }
                         }
+                    }
+                    .overlay(alignment: .top) {
+                        ProgressView(value: docManager.autoCaptureState.percentDone)
+                            .progressViewStyle(.linear)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear {
@@ -79,15 +81,6 @@ struct ContentView: View {
             .padding(20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    func capture() {
-        withAnimation {
-            isCapturing = true
-            docManager.capture()
-        } completion: {
-            isCapturing = false
-        }
     }
 }
 
