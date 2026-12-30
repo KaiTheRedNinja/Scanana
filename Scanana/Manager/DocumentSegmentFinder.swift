@@ -51,6 +51,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
                 let result = try await request.perform(on: image, orientation: .up)
                 guard let result else {
                     currentFrame = nil
+                    autoCaptureState = .zero
                     return
                 }
                 await processIncomingQuad(newQuad: .init(
