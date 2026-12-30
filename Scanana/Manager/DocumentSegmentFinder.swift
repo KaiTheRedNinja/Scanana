@@ -11,7 +11,7 @@ import Collections
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
-let recentFrameDuration: TimeInterval = 1
+let recentFrameDuration: TimeInterval = 1.5
 let autoCaptureThreshold: CGFloat = 0.0005
 
 @Observable
@@ -106,7 +106,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     }
 
     func decideToAutoCapture() {
-        guard autoCaptureState.meetsMinimumDuration, !isCapturing else { return }
+        guard !isCapturing else { return }
 
         // decide if we want to auto capture. auto capture happens if the standard deviation of the position of each of the four corners
         // (in normalised terms) does not exceed a given threshold over 1 second.
@@ -127,8 +127,12 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         print("Total stdev for the last 1 second: \(totalStdev) across \(frameCount) samples")
 
         if totalStdev < autoCaptureThreshold {
-            print("Capturing!")
-            capture()
+            if autoCaptureState.meetsMinimumDuration {
+                print("Capturing!")
+                capture()
+            } else {
+                print("Not enough samples!")
+            }
         } else {
             print("Resetting")
             autoCaptureState = .zero
