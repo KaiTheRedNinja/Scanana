@@ -22,7 +22,6 @@ struct CropEditView: View {
                     .overlay {
                         NormalizedQuadShape(quad: frame.quad)
                             .stroke(Color.blue, lineWidth: 3)
-                            .animation(.interpolatingSpring, value: frame.quad)
                     }
             }
 
@@ -36,7 +35,9 @@ struct CropEditView: View {
                         .matchedGeometryEffect(id: frame.id, in: namespace)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                            if selectedFrameId == frame.id {
+                                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                            }
                         }
                         .frame(width: 50, height: 50)
                         .onTapGesture {
@@ -46,5 +47,6 @@ struct CropEditView: View {
             }
             .scrollTargetBehavior(.viewAligned)
         }
+        .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
     }
 }

@@ -20,9 +20,24 @@ struct CameraScannerView: View {
                 CameraPreviewView(session: docManager.camera.session)
                     .overlay {
                         if let frame = docManager.currentFrame {
-                            NormalizedQuadShape(quad: frame.quad)
-                                .stroke(Color.blue, lineWidth: 3)
-                                .animation(.interpolatingSpring, value: frame.quad)
+                            GeometryReader { geom in
+                                // fit the width/height given the raw frame's extent
+                                let fitWidth = CGSize(
+                                    width: geom.size.width,
+                                    height: frame.rawFrame.size.height * (geom.size.width / frame.rawFrame.size.width)
+                                )
+                                let fitHeight = CGSize(
+                                    width: frame.rawFrame.size.width * (geom.size.height / frame.rawFrame.size.height),
+                                    height: geom.size.height
+                                )
+                                let size = if fitWidth.height < geom.size.height { fitWidth } else { fitHeight}
+
+                                NormalizedQuadShape(quad: frame.quad)
+                                    .stroke(Color.blue, lineWidth: 3)
+                                    .frame(width: size.width, height: size.height)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center) // center the shape
+                                    .animation(.interpolatingSpring, value: frame.quad)
+                            }
 
                             if !docManager.isCapturing {
                                 Image(uiImage: frame.crop)
