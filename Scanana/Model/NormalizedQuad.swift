@@ -110,3 +110,19 @@ extension NormalizedPoint: @retroactive AdditiveArithmetic {
         }
     }
 }
+
+extension CGPoint {
+    func normalise(using rect: CGRect, flipYAxis: Bool) -> NormalizedPoint {
+        if flipYAxis {
+            NormalizedPoint(
+                x: (x - rect.minX) / rect.width,
+                y: (rect.maxY - y) / rect.height // inverse y-axis
+            )
+        } else {
+            NormalizedPoint(
+                x: (x - rect.minX) / rect.width,
+                y: (y - rect.minY) / rect.height // keep y axis the same
+            )
+        }
+    }
+}

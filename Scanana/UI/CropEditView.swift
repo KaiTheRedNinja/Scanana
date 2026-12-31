@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Vision
 
 struct CropEditView: View {
     @State var docManager: DocumentSegmentFinder = .init()
@@ -15,13 +16,14 @@ struct CropEditView: View {
 
     var body: some View {
         VStack {
-            if let selectedFrameId, let frame = docManager.capturedImages.first(where: { $0.id == selectedFrameId }) {
-                Image(uiImage: frame.rawFrame)
+            if let selectedFrameId, let index = docManager.capturedImages.firstIndex(where: { $0.id == selectedFrameId }) {
+                Image(uiImage: docManager.capturedImages[index].rawFrame)
                     .resizable()
                     .scaledToFit()
                     .overlay {
-                        NormalizedQuadShape(quad: frame.quad)
-                            .stroke(Color.blue, lineWidth: 3)
+                        EditableNormalizedQuadView(quad: $docManager.capturedImages[index].quad, onConfirm: {
+                            print("TODO: update the crop")
+                        })
                     }
             }
 
@@ -48,5 +50,43 @@ struct CropEditView: View {
             .scrollTargetBehavior(.viewAligned)
         }
         .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
+    }
+}
+
+struct EditableNormalizedQuadView: View {
+    @Binding var quad: NormalizedQuad
+    var onConfirm: () -> Void
+
+    @State var currentDragPosition: CGPoint?
+
+    var body: some View {
+        GeometryReader { geom in
+            ZStack {
+                NormalizedQuadShape(quad: quad)
+                    .stroke(Color.blue, lineWidth: 3)
+
+                let paths: [WritableKeyPath<NormalizedQuad, NormalizedPoint>] = [\.topLeft, \.topRight, \.btmLeft, \.btmRight]
+                ForEach(paths.enumerated(), id: \.offset) { (_, path) in
+                    Circle()
+                        .fill(.white)
+                        .stroke(Color.blue, lineWidth: 3)
+                        .frame(width: 20, height: 20)
+                        .position(quad[keyPath: path].flipXY().denormalise(using: .init(origin: .zero, size: geom.size), flipYAxis: false))
+                        .gesture(
+                            DragGesture(minimumDistance: 0, coordinateSpace: .named("image"))
+                                .onChanged { value in
+                                    quad[keyPath: path] = value.location.normalise(using: .init(origin: .zero, size: geom.size), flipYAxis: false).flipXY()
+                                    currentDragPosition = value.location
+                                }
+                                .onEnded { value in
+                                    quad[keyPath: path] = value.location.normalise(using: .init(origin: .zero, size: geom.size), flipYAxis: false).flipXY()
+                                    currentDragPosition = nil
+                                    onConfirm()
+                                }
+                        )
+                }
+            }
+        }
+        .coordinateSpace(name: "image")
     }
 }
