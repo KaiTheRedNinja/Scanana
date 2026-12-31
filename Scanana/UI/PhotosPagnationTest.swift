@@ -7,6 +7,13 @@
 
 import SwiftUI
 
+/// The width between the centers of pages
+let pageSpacing: CGFloat = 60
+/// The width of a single page
+let pageWidth: CGFloat = 50
+/// The height of a single page
+let pageHeight: CGFloat = 50
+
 struct PhotosPagnationTest: View {
     struct Page: Identifiable {
         var id: UUID = .init()
@@ -49,6 +56,8 @@ struct PhotosPagnationTest: View {
 
             ZStack {
                 ForEach(pages.enumerated(), id: \.element.id) { (index, page) in
+                    let xOffset = CGFloat(pages.count - index - 1) * -pageSpacing + offset
+
                     page.color
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay {
@@ -56,13 +65,29 @@ struct PhotosPagnationTest: View {
                                 RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
                             }
                         }
-                        .frame(width: 80, height: 80)
+                        .contextMenu {
+                            Button("Delete", role: .destructive) {
+                                withAnimation {
+                                    pages.remove(at: index)
+                                    if selectedFrameId == page.id {
+                                        if index-1 > 0 { selectedFrameId = pages[index-1].id }
+                                        else if index+1 < pages.count { selectedFrameId = pages[index+1].id }
+                                        else { selectedFrameId = pages.last?.id }
+                                    }
+
+                                    updateOffsetForSelectionChange()
+                                }
+                            }
+                        }
+                        .shadow(radius: selectedFrameId == page.id ? 10 : 0)
+                        .scaleEffect(selectedFrameId == page.id ? 1.1 : 1, anchor: .center)
+                        .frame(width: pageWidth, height: pageHeight)
                         .tag(page.id)
                         .onTapGesture {
                             selectedFrameId = page.id
                             updateOffsetForSelectionChange()
                         }
-                        .offset(x: CGFloat(pages.count - index - 1) * -80 + offset)
+                        .offset(x: xOffset)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .center)
@@ -71,19 +96,18 @@ struct PhotosPagnationTest: View {
                     .onChanged { value in
                         withAnimation(.interactiveSpring) {
                             offset = oldOffset + value.translation.width
+                            let indexOfCenterItem = (pages.count - Int((offset / pageSpacing).rounded(.toNearestOrEven)) - 1).clamped(min: 0, max: pages.count-1)
+                            selectedFrameId = pages[indexOfCenterItem].id
                         }
-                        let indexOfCenterItem = (pages.count - Int((offset / 80).rounded(.toNearestOrEven)) - 1).clamped(min: 0, max: pages.count-1)
-                        selectedFrameId = pages[indexOfCenterItem].id
                     }
                     .onEnded { value in
                         withAnimation(.interactiveSpring) {
-                            // round offset to nearest 80
                             let predictedEndOffset = offset + (value.predictedEndLocation.x - value.location.x)
-                            offset = (predictedEndOffset / 80.0).rounded(.toNearestOrEven).clamped(min: 0, max: CGFloat(pages.count-1)) * 80
+                            offset = (predictedEndOffset / pageSpacing).rounded(.toNearestOrEven).clamped(min: 0, max: CGFloat(pages.count-1)) * pageSpacing
                             oldOffset = offset
+                            let indexOfCenterItem = (pages.count - Int((offset / pageSpacing).rounded(.toNearestOrEven)) - 1).clamped(min: 0, max: pages.count-1)
+                            selectedFrameId = pages[indexOfCenterItem].id
                         }
-                        let indexOfCenterItem = max(0, min(pages.count - Int((offset / 80).rounded(.toNearestOrEven)) - 1, pages.count-1))
-                        selectedFrameId = pages[indexOfCenterItem].id
                     }
             )
         }
@@ -94,7 +118,7 @@ struct PhotosPagnationTest: View {
     func updateOffsetForSelectionChange() {
         guard let selectedFrameId, let index = pages.firstIndex(where: { $0.id == selectedFrameId }) else { return }
         withAnimation(.default) {
-            offset = CGFloat(pages.count - index - 1) * 80
+            offset = CGFloat(pages.count - index - 1) * pageSpacing
             oldOffset = offset
         }
     }
