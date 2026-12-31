@@ -17,14 +17,20 @@ struct CropEditView: View {
     var body: some View {
         VStack {
             if let selectedFrameId, let index = docManager.capturedImages.firstIndex(where: { $0.id == selectedFrameId }) {
-                Image(uiImage: docManager.capturedImages[index].rawFrame)
+                let frame = docManager.capturedImages[index]
+
+                Image(uiImage: frame.rawFrame)
                     .resizable()
                     .scaledToFit()
                     .overlay {
                         EditableNormalizedQuadView(
                             quad: $docManager.capturedImages[index].quad,
-                            rawImage: docManager.capturedImages[index].rawFrame,
-                            onConfirm: { print("TODO: update the crop") }
+                            rawImage: frame.rawFrame,
+                            onConfirm: { newQuad in
+                                // re-crop the image
+                                guard let newFrame = docManager.processIncomingQuad(newQuad: newQuad, image: frame.rawFrame.cgImage!) else { return }
+                                docManager.capturedImages[index].crop = newFrame.crop
+                            }
                         )
                     }
             }
@@ -58,7 +64,7 @@ struct CropEditView: View {
 struct EditableNormalizedQuadView: View {
     @Binding var quad: NormalizedQuad
     var rawImage: UIImage
-    var onConfirm: () -> Void
+    var onConfirm: (NormalizedQuad) -> Void
 
     @State var currentDragPosition: CGPoint?
 
@@ -84,7 +90,7 @@ struct EditableNormalizedQuadView: View {
                                 .onEnded { value in
                                     quad[keyPath: path] = value.location.normalise(using: .init(origin: .zero, size: geom.size), flipYAxis: false).flipXY()
                                     currentDragPosition = nil
-                                    onConfirm()
+                                    onConfirm(quad)
                                 }
                         )
                 }

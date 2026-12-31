@@ -57,20 +57,29 @@ class DocumentSegmentFinder: CameraManagerDelegate {
                     autoCaptureState = .zero
                     return
                 }
-                await processIncomingQuad(newQuad: .init(
+                let newFrame = processIncomingQuad(newQuad: .init(
                     topLeft: result.topLeft,
                     topRight: result.topRight,
                     btmLeft: result.bottomLeft,
                     btmRight: result.bottomRight
                 ), image: image)
+                guard let newFrame else {
+                    currentFrame = nil
+                    autoCaptureState = .zero
+                    return
+                }
+
+                currentFrame = newFrame
+                autoCaptureState.add(newFrame: newFrame)
+
+                decideToAutoCapture()
             } catch {
                 print("Error getting quads: \(error)")
             }
         }
     }
 
-    @MainActor
-    func processIncomingQuad(newQuad: NormalizedQuad, image: CGImage) {
+    func processIncomingQuad(newQuad: NormalizedQuad, image: CGImage) -> CapturedFrame? {
         // process the image using core image
         let ciImage = CIImage(cgImage: image)
 
@@ -87,14 +96,14 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         // use it?
         guard let output = filter.outputImage else {
             print("Could not apply filter")
-            return
+            return nil
         }
 
         // convert back
         let outputImage = context.createCGImage(output, from: output.extent)
         guard let outputImage else {
             print("Could not create output image")
-            return
+            return nil
         }
 
         let newFrame = CapturedFrame(
@@ -102,10 +111,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             quad: newQuad,
             crop: UIImage(cgImage: outputImage, scale: 1, orientation: .right)
         )
-        currentFrame = newFrame
-        autoCaptureState.add(newFrame: newFrame)
-
-        decideToAutoCapture()
+        return newFrame
     }
 
     func decideToAutoCapture() {
