@@ -21,9 +21,11 @@ struct CropEditView: View {
                     .resizable()
                     .scaledToFit()
                     .overlay {
-                        EditableNormalizedQuadView(quad: $docManager.capturedImages[index].quad, onConfirm: {
-                            print("TODO: update the crop")
-                        })
+                        EditableNormalizedQuadView(
+                            quad: $docManager.capturedImages[index].quad,
+                            rawImage: docManager.capturedImages[index].rawFrame,
+                            onConfirm: { print("TODO: update the crop") }
+                        )
                     }
             }
 
@@ -55,6 +57,7 @@ struct CropEditView: View {
 
 struct EditableNormalizedQuadView: View {
     @Binding var quad: NormalizedQuad
+    var rawImage: UIImage
     var onConfirm: () -> Void
 
     @State var currentDragPosition: CGPoint?
@@ -84,6 +87,32 @@ struct EditableNormalizedQuadView: View {
                                     onConfirm()
                                 }
                         )
+                }
+
+                if let currentDragPosition {
+                    Image(uiImage: rawImage)
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(2, anchor: .init(
+                            x: currentDragPosition.x / geom.size.width,
+                            y: currentDragPosition.y / geom.size.height,
+                        ))
+                        .overlay {
+                            NormalizedQuadShape(quad: quad)
+                                .stroke(Color.blue, lineWidth: 3)
+                            Circle()
+                                .fill(.white)
+                                .stroke(Color.blue, lineWidth: 3)
+                                .frame(width: 10, height: 10)
+                                .position(currentDragPosition)
+                        }
+                        .mask {
+                            Circle()
+                                .frame(width: 80, height: 80)
+                                .position(currentDragPosition)
+                        }
+                        .shadow(radius: 10)
+                        .offset(y: -100)
                 }
             }
         }
