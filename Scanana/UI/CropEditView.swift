@@ -15,7 +15,7 @@ struct CropEditView: View {
     @State var selectedFrameId: CapturedFrame.ID? = nil
 
     var body: some View {
-        VStack {
+        ZStack(alignment: .bottom) {
             if let selectedFrameId, let index = docManager.capturedImages.firstIndex(where: { $0.id == selectedFrameId }) {
                 let frame = docManager.capturedImages[index]
 
@@ -33,29 +33,30 @@ struct CropEditView: View {
                             }
                         )
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .ignoresSafeArea()
             }
 
-            Spacer()
-
-            HStack {
-                ForEach(docManager.capturedImages) { frame in
-                    Image(uiImage: frame.crop)
-                        .resizable()
-                        .scaledToFit()
-                        .matchedGeometryEffect(id: frame.id, in: namespace)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay {
-                            if selectedFrameId == frame.id {
-                                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(docManager.capturedImages) { frame in
+                        Image(uiImage: frame.crop)
+                            .resizable()
+                            .scaledToFit()
+                            .matchedGeometryEffect(id: frame.id, in: namespace)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay {
+                                if selectedFrameId == frame.id {
+                                    RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                                }
                             }
-                        }
-                        .frame(width: 50, height: 50)
-                        .onTapGesture {
-                            selectedFrameId = frame.id
-                        }
+                            .frame(width: 80, height: 80)
+                            .id(frame.id)
+                    }
                 }
+                .scrollTargetBehavior(.viewAligned)
             }
-            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $selectedFrameId, anchor: .center)
         }
         .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
     }
