@@ -98,7 +98,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
 
         let newFrame = CapturedFrame(
-            rawFrame: image,
+            rawFrame: UIImage(cgImage: image, scale: 1, orientation: .right),
             quad: newQuad,
             crop: UIImage(cgImage: outputImage, scale: 1, orientation: .right)
         )
@@ -160,7 +160,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 struct CapturedFrame: Identifiable {
     var id: UUID = .init()
     var captureDate: Date = .now
-    var rawFrame: CGImage
+    var rawFrame: UIImage
     var quad: NormalizedQuad
     var crop: UIImage
 }
