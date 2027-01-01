@@ -8,7 +8,7 @@
 import SwiftUI
 import Vision
 
-struct NormalizedQuad: Hashable, AdditiveArithmetic {
+struct NormalizedQuad: Hashable, AdditiveArithmetic, Codable {
     var topLeft: NormalizedPoint
     var topRight: NormalizedPoint
     var btmLeft: NormalizedPoint

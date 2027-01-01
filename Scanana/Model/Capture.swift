@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct Capture: Identifiable {
+struct Capture: Identifiable, Codable {
     var id: UUID = .init()
     var creationDate: Date
     var lastSaveDate: Date

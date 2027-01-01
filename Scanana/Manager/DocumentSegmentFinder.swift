@@ -108,9 +108,9 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
 
         let newFrame = CapturedFrame(
-            rawFrame: UIImage(cgImage: image, scale: 1, orientation: .right),
+            rawFrame: CodableImage(cgImage: image, scale: 1, orientation: .right),
             quad: newQuad,
-            crop: UIImage(cgImage: outputImage, scale: 1, orientation: .right)
+            crop: CodableImage(cgImage: outputImage, scale: 1, orientation: .right)
         )
         return newFrame
     }
@@ -166,16 +166,13 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     func exportImageArray() -> [URL] {
         var urls: [URL] = []
         let tempDir = FileManager.default.temporaryDirectory
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateStyle = .medium
-        dateFormatter.timeStyle = .short
 
         for frame in capture.frames {
             guard let pngData = frame.crop.pngData() else {
                 print("Could not create PNG data")
                 continue
             }
-            let fileName = dateFormatter.string(from: frame.captureDate) + String(frame.id.uuidString.split(separator: "-")[0]) + ".png"
+            let fileName = frame.captureDate.formatted() + String(frame.id.uuidString.split(separator: "-")[0]) + ".png"
             let fileUrl = tempDir.appending(component: fileName)
 
             do {
@@ -193,12 +190,8 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         do {
             let pdfData = try ImagePDFBuilder.makePDFData(from: capture.frames.map { $0.crop })
 
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateStyle = .medium
-            dateFormatter.timeStyle = .short
-
             let tempDir = FileManager.default.temporaryDirectory
-            let fileName = dateFormatter.string(from: Date.now) + ".pdf"
+            let fileName = capture.creationDate.formatted() + ".pdf"
             let fileUrl = tempDir.appending(component: fileName)
 
             try pdfData.write(to: fileUrl)
@@ -207,5 +200,19 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             print("Could not create or save PDF: \(error)")
             return nil
         }
+    }
+
+    func saveCurrentCapture() {
+        let fileName = capture.id.uuidString + ".pdf"
+        FileSystem.write(relativePath: fileName, value: capture)
+    }
+}
+
+extension Date {
+    func formatted(dateStyle: DateFormatter.Style = .medium, timeStyle: DateFormatter.Style = .short) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = dateStyle
+        formatter.timeStyle = timeStyle
+        return formatter.string(from: self)
     }
 }
