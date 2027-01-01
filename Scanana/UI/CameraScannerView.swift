@@ -93,7 +93,7 @@ struct CameraScannerView: View {
                             .scaledToFit()
                             .matchedGeometryEffect(id: frame.id, in: namespace)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .frame(width: 50, height: 50)
+                            .frame(width: 80, height: 80)
                             .rotationEffect(.degrees(15 * distFromTop))
                             .shadow(radius: 10)
                             .scaleEffect(pow(0.9, distFromTop))
@@ -104,7 +104,7 @@ struct CameraScannerView: View {
                             .resizable()
                             .scaledToFit()
                             .foregroundStyle(.gray)
-                            .frame(width: 50, height: 50)
+                            .frame(width: 80, height: 80)
                             .rotationEffect(.degrees(90))
                             .shadow(radius: 10)
                     }
@@ -119,7 +119,7 @@ struct CameraScannerView: View {
                             .background {
                                 Circle().fill(Color.white)
                             }
-                            .frame(width: 20, height: 20)
+                            .frame(width: 30, height: 30)
                             .shadow(radius: 10)
                     }
                 }
@@ -140,7 +140,7 @@ struct CameraScannerView: View {
             ToolbarItemGroup {
                 Button {
                     // export as a PDF
-                    guard let representation = docManager.exportPDF().dataRepresentation() else {
+                    guard let representation = docManager.exportPDF() else {
                         print("Could not export PDF")
                         return
                     }

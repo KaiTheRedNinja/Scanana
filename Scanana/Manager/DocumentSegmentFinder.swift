@@ -10,7 +10,6 @@ import SwiftUI
 import Collections
 import CoreImage
 import CoreImage.CIFilterBuiltins
-import PDFKit
 
 let recentFrameDuration: TimeInterval = 1.5
 let autoCaptureThreshold: CGFloat = 0.0005
@@ -164,20 +163,50 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
     }
 
-    func exportImageArray() -> [UIImage] {
-        capturedImages.map { $0.crop }
-    }
+    func exportImageArray() -> [URL] {
+        var urls: [URL] = []
+        let tempDir = FileManager.default.temporaryDirectory
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateStyle = .medium
+        dateFormatter.timeStyle = .short
 
-    func exportPDF() -> PDFDocument {
-        let document = PDFDocument()
         for frame in capturedImages {
-            guard let page = PDFPage(image: frame.crop) else {
-                print("Could not create page for a crop")
+            guard let pngData = frame.crop.pngData() else {
+                print("Could not create PNG data")
                 continue
             }
-            document.insert(page, at: document.pageCount)
+            let fileName = dateFormatter.string(from: frame.captureDate) + String(frame.id.uuidString.split(separator: "-")[0]) + ".png"
+            let fileUrl = tempDir.appending(component: fileName)
+
+            do {
+                try pngData.write(to: fileUrl)
+                urls.append(fileUrl)
+            } catch {
+                print("Could not write PNG to temp dir: \(error)")
+            }
         }
-        return document
+
+        return urls
+    }
+
+    func exportPDF() -> URL? {
+        do {
+            let pdfData = try ImagePDFBuilder.makePDFData(from: capturedImages.map { $0.crop })
+
+            let dateFormatter = DateFormatter()
+            dateFormatter.dateStyle = .medium
+            dateFormatter.timeStyle = .short
+
+            let tempDir = FileManager.default.temporaryDirectory
+            let fileName = dateFormatter.string(from: Date.now) + ".pdf"
+            let fileUrl = tempDir.appending(component: fileName)
+
+            try pdfData.write(to: fileUrl)
+            return fileUrl
+        } catch {
+            print("Could not create or save PDF: \(error)")
+            return nil
+        }
     }
 }
 
