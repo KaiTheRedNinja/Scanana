@@ -10,15 +10,16 @@ import AVFoundation
 import Dispatch
 
 // camera capture code from https://swiftprogramming.com/camera-swiftui/
+@MainActor
 class CameraManager: NSObject {
     // 1. The main capture session
-    let session = AVCaptureSession()
+    nonisolated let session = AVCaptureSession()
     // The delegate to send frames to
     var delegate: any CameraManagerDelegate?
 
     // 2. Output for taking photos
-    private let photoOutput = AVCapturePhotoOutput()
-    private let videoOutput = AVCaptureVideoDataOutput()
+    private nonisolated let photoOutput = AVCapturePhotoOutput()
+    private nonisolated let videoOutput = AVCaptureVideoDataOutput()
 
     // 3. States for the UI
     var isCameraAuthorized = false {
@@ -122,6 +123,7 @@ class CameraManager: NSObject {
     }
 }
 
+@MainActor
 protocol CameraManagerDelegate {
     func cameraAuthorizationChanged(authorized: Bool)
     func frameWasCaptured(_ image: CGImage)

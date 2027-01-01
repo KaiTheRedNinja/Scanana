@@ -14,6 +14,7 @@ struct CameraScannerView: View {
     var body: some View {
         ZStack {
             Color.black
+                .ignoresSafeArea()
 
             if docManager.isCameraAuthorized {
                 // preview view
@@ -77,7 +78,7 @@ struct CameraScannerView: View {
             }
 
             NavigationLink {
-                CropEditView(docManager: docManager, namespace: namespace)
+                CropEditView(docManager: docManager)
                     .navigationTransition(.zoom(sourceID: "pictureStack", in: namespace))
             } label: {
                 ZStack {

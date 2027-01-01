@@ -13,8 +13,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-//            CameraScannerView(docManager: docManager, namespace: namespace)
-            PhotosPagnationTest()
+            CameraScannerView(docManager: docManager, namespace: namespace)
         }
     }
 }

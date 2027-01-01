@@ -8,16 +8,29 @@
 import SwiftUI
 import Vision
 
+/// The width between the centers of pages
+let captureSpacing: CGFloat = 60
+/// The width of a single page
+let captureWidth: CGFloat = 50
+/// The height of a single page
+let captureHeight: CGFloat = 50
+
 struct CropEditView: View {
-    @State var docManager: DocumentSegmentFinder = .init()
-    var namespace: Namespace.ID
+    @State var docManager: DocumentSegmentFinder
 
     @State var selectedFrameId: CapturedFrame.ID? = nil
 
+    @State var offset: CGFloat = 0
+    @State var oldOffset: CGFloat = 0
+
+    private var pages: [CapturedFrame] {
+        docManager.capturedImages
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            if let selectedFrameId, let index = docManager.capturedImages.firstIndex(where: { $0.id == selectedFrameId }) {
-                let frame = docManager.capturedImages[index]
+            if let selectedFrameId, let index = pages.firstIndex(where: { $0.id == selectedFrameId }) {
+                let frame = pages[index]
 
                 Image(uiImage: frame.rawFrame)
                     .resizable()
@@ -35,30 +48,88 @@ struct CropEditView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .ignoresSafeArea()
+            } else {
+                Color.clear
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(docManager.capturedImages) { frame in
-                        Image(uiImage: frame.crop)
-                            .resizable()
-                            .scaledToFit()
-                            .matchedGeometryEffect(id: frame.id, in: namespace)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay {
-                                if selectedFrameId == frame.id {
-                                    RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+            ZStack {
+                ForEach(pages.enumerated(), id: \.element.id) { (index, frame) in
+                    let xOffset = CGFloat(pages.count - index - 1) * -captureSpacing + offset
+
+                    Image(uiImage: frame.crop)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            if selectedFrameId == frame.id {
+                                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                            }
+                        }
+                        .contextMenu {
+                            Button("Delete", role: .destructive) {
+                                withAnimation {
+                                    docManager.capturedImages.remove(at: index)
+                                    if selectedFrameId == frame.id {
+                                        if index-1 > 0 { selectedFrameId = pages[index-1].id }
+                                        else if index+1 < pages.count { selectedFrameId = pages[index+1].id }
+                                        else { selectedFrameId = pages.last?.id }
+                                    }
+
+                                    updateOffsetForSelectionChange()
                                 }
                             }
-                            .frame(width: 80, height: 80)
-                            .id(frame.id)
-                    }
+                        }
+                        .shadow(radius: selectedFrameId == frame.id ? 10 : 0)
+                        .scaleEffect(selectedFrameId == frame.id ? 1.1 : 1, anchor: .center)
+                        .frame(width: captureWidth, height: captureHeight)
+                        .tag(frame.id)
+                        .onTapGesture {
+                            selectedFrameId = frame.id
+                            updateOffsetForSelectionChange()
+                        }
+                        .offset(x: xOffset)
                 }
-                .scrollTargetBehavior(.viewAligned)
             }
-            .scrollPosition(id: $selectedFrameId, anchor: .center)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.vertical, 20)
+            .background {
+                Rectangle()
+                    .fill(.regularMaterial)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .overlay(alignment: .top) {
+                VStack { Divider() }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        withAnimation(.interactiveSpring) {
+                            offset = oldOffset + value.translation.width
+                            let indexOfCenterItem = (pages.count - Int((offset / captureSpacing).rounded(.toNearestOrEven)) - 1).clamped(min: 0, max: pages.count-1)
+                            selectedFrameId = pages[indexOfCenterItem].id
+                        }
+                    }
+                    .onEnded { value in
+                        withAnimation(.interactiveSpring) {
+                            let predictedEndOffset = offset + (value.predictedEndLocation.x - value.location.x)
+                            offset = (predictedEndOffset / captureSpacing).rounded(.toNearestOrEven).clamped(min: 0, max: CGFloat(pages.count-1)) * captureSpacing
+                            oldOffset = offset
+                            let indexOfCenterItem = (pages.count - Int((offset / captureSpacing).rounded(.toNearestOrEven)) - 1).clamped(min: 0, max: pages.count-1)
+                            selectedFrameId = pages[indexOfCenterItem].id
+                        }
+                    }
+            )
         }
         .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
+        .sensoryFeedback(.selection, trigger: selectedFrameId)
+    }
+
+    func updateOffsetForSelectionChange() {
+        guard let selectedFrameId, let index = pages.firstIndex(where: { $0.id == selectedFrameId }) else { return }
+        withAnimation(.default) {
+            offset = CGFloat(pages.count - index - 1) * captureSpacing
+            oldOffset = offset
+        }
     }
 }
 

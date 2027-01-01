@@ -7,12 +7,14 @@
 
 import SwiftUI
 
+/*
+
 /// The width between the centers of pages
-let pageSpacing: CGFloat = 60
+private let pageSpacing: CGFloat = 60
 /// The width of a single page
-let pageWidth: CGFloat = 50
+private let pageWidth: CGFloat = 50
 /// The height of a single page
-let pageHeight: CGFloat = 50
+private let pageHeight: CGFloat = 50
 
 struct PhotosPagnationTest: View {
     struct Page: Identifiable {
@@ -132,6 +134,7 @@ struct PhotosPagnationTest: View {
         }
     }
 }
+ */
 
 extension Comparable {
     func clamped(min: Self, max: Self) -> Self {

@@ -14,6 +14,7 @@ import CoreImage.CIFilterBuiltins
 let recentFrameDuration: TimeInterval = 1.5
 let autoCaptureThreshold: CGFloat = 0.0005
 
+@MainActor
 @Observable
 class DocumentSegmentFinder: CameraManagerDelegate {
     var camera: CameraManager!
