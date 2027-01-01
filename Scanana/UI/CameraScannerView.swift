@@ -98,9 +98,40 @@ struct CameraScannerView: View {
                             .shadow(radius: 10)
                             .scaleEffect(pow(0.9, distFromTop))
                     }
+
+                    if docManager.capturedImages.isEmpty {
+                        Image(systemName: "rectangle.dashed")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(.gray)
+                            .frame(width: 50, height: 50)
+                            .rotationEffect(.degrees(90))
+                            .shadow(radius: 10)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if !docManager.capturedImages.isEmpty {
+                        let circleContent = docManager.capturedImages.count <= 50 ? String(docManager.capturedImages.count) : "ellipsis"
+                        Image(systemName: "\(circleContent).circle.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(Color(white: 0.2))
+                            .background {
+                                Circle().fill(Color.white)
+                            }
+                            .frame(width: 20, height: 20)
+                            .shadow(radius: 10)
+                    }
                 }
                 .padding(20)
                 .matchedTransitionSource(id: "pictureStack", in: namespace)
+            }
+            .contextMenu {
+                Button("Clear All", role: .destructive) {
+                    withAnimation {
+                        docManager.capturedImages = []
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
