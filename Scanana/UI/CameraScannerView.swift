@@ -11,6 +11,8 @@ struct CameraScannerView: View {
     @State var docManager: DocumentSegmentFinder
     var namespace: Namespace.ID
 
+    @State var exportItems: ShareablePayload? = nil
+
     var body: some View {
         ZStack {
             Color.black
@@ -103,5 +105,55 @@ struct CameraScannerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .toolbar {
+            ToolbarItemGroup {
+                Button {
+                    // export as a PDF
+                    guard let representation = docManager.exportPDF().dataRepresentation() else {
+                        print("Could not export PDF")
+                        return
+                    }
+                    exportItems = .init(one: representation)
+                } label: {
+                    Image(systemName: "arrow.down.document")
+                }
+                .disabled(docManager.capturedImages.isEmpty)
+
+                Button {
+                    // export as a series of images
+                    exportItems = .init(items: docManager.exportImageArray())
+                } label: {
+                    Image(systemName: "photo.badge.arrow.down")
+                }
+                .disabled(docManager.capturedImages.isEmpty)
+            }
+        }
+        .sheet(item: $exportItems) { export in
+            ActivityView(items: export.items)
+        }
+    }
+}
+
+struct ShareablePayload: Identifiable {
+    let id = UUID()
+    let items: [Any]
+
+    init(items: [Any]) {
+        self.items = items
+    }
+
+    init(one: Any) {
+        self.items = [one]
+    }
+}
+
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {
     }
 }

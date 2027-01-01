@@ -10,6 +10,7 @@ import SwiftUI
 import Collections
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import PDFKit
 
 let recentFrameDuration: TimeInterval = 1.5
 let autoCaptureThreshold: CGFloat = 0.0005
@@ -161,6 +162,22 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             isCapturing = false
             autoCaptureState = .zero
         }
+    }
+
+    func exportImageArray() -> [UIImage] {
+        capturedImages.map { $0.crop }
+    }
+
+    func exportPDF() -> PDFDocument {
+        let document = PDFDocument()
+        for frame in capturedImages {
+            guard let page = PDFPage(image: frame.crop) else {
+                print("Could not create page for a crop")
+                continue
+            }
+            document.insert(page, at: document.pageCount)
+        }
+        return document
     }
 }
 

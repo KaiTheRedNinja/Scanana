@@ -67,16 +67,7 @@ struct CropEditView: View {
                         }
                         .contextMenu {
                             Button("Delete", role: .destructive) {
-                                withAnimation {
-                                    docManager.capturedImages.remove(at: index)
-                                    if selectedFrameId == frame.id {
-                                        if index-1 > 0 { selectedFrameId = pages[index-1].id }
-                                        else if index+1 < pages.count { selectedFrameId = pages[index+1].id }
-                                        else { selectedFrameId = pages.last?.id }
-                                    }
-
-                                    updateOffsetForSelectionChange()
-                                }
+                                delete(frameId: frame.id)
                             }
                         }
                         .shadow(radius: selectedFrameId == frame.id ? 10 : 0)
@@ -122,6 +113,17 @@ struct CropEditView: View {
         }
         .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
         .sensoryFeedback(.selection, trigger: selectedFrameId)
+        .toolbar {
+            Button(role: .destructive) {
+                // delete the item
+                if let selectedFrameId {
+                    delete(frameId: selectedFrameId)
+                }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .disabled(selectedFrameId == nil)
+        }
     }
 
     func updateOffsetForSelectionChange() {
@@ -129,6 +131,24 @@ struct CropEditView: View {
         withAnimation(.default) {
             offset = CGFloat(pages.count - index - 1) * captureSpacing
             oldOffset = offset
+        }
+    }
+
+    func delete(frameId: CapturedFrame.ID) {
+        guard let index = pages.firstIndex(where: { $0.id == frameId }) else { return }
+        withAnimation {
+            // remove the item in question
+            docManager.capturedImages.remove(at: index)
+
+            // if the item in question was the selected frame, we move it
+            if selectedFrameId == frameId {
+                if index-1 > 0 { selectedFrameId = pages[index-1].id }
+                else if index+1 < pages.count { selectedFrameId = pages[index+1].id }
+                else { selectedFrameId = pages.last?.id }
+            }
+
+            // update the current offset to account for any movement
+            updateOffsetForSelectionChange()
         }
     }
 }
