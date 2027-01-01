@@ -191,7 +191,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             let pdfData = try ImagePDFBuilder.makePDFData(from: capture.frames.map { $0.crop })
 
             let tempDir = FileManager.default.temporaryDirectory
-            let fileName = capture.creationDate.formatted() + ".pdf"
+            let fileName = capture.id.uuidString + ".pdf"
             let fileUrl = tempDir.appending(component: fileName)
 
             try pdfData.write(to: fileUrl)
@@ -200,11 +200,6 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             print("Could not create or save PDF: \(error)")
             return nil
         }
-    }
-
-    func saveCurrentCapture() {
-        let fileName = capture.id.uuidString + ".pdf"
-        FileSystem.write(relativePath: fileName, value: capture)
     }
 }
 

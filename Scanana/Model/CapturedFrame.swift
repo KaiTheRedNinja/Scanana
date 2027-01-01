@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct CapturedFrame: Identifiable, Codable {
+struct CapturedFrame: Identifiable, Codable, Hashable {
     var id: UUID = .init()
     var captureDate: Date = .now
     var rawFrame: CodableImage

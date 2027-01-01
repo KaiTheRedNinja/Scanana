@@ -7,13 +7,23 @@
 
 import Foundation
 
-struct Capture: Identifiable, Codable {
-    var id: UUID = .init()
-    var creationDate: Date
-    var lastSaveDate: Date
+struct Capture: Identifiable, Codable, Hashable {
+    var id: UUID { manifest.id }
+    var manifest: CaptureManifest
     var frames: [CapturedFrame]
 
     static func new() -> Capture {
-        .init(creationDate: .now, lastSaveDate: .now, frames: [])
+        .init(manifest: .new(), frames: [])
+    }
+}
+
+/// A capture
+struct CaptureManifest: Identifiable, Codable, Hashable {
+    var id: UUID = .init()
+    var creationDate: Date
+    var lastSaveDate: Date
+
+    static func new() -> CaptureManifest {
+        .init(creationDate: .now, lastSaveDate: .now)
     }
 }

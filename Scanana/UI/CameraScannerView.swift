@@ -10,8 +10,15 @@ import SwiftUI
 struct CameraScannerView: View {
     @State var docManager: DocumentSegmentFinder
     var namespace: Namespace.ID
+    var save: (Capture) -> Void
 
-    @State var exportItems: ShareablePayload? = nil
+    @State private var exportItems: ShareablePayload? = nil
+
+    init(docManager: DocumentSegmentFinder, namespace: Namespace.ID, save: @escaping (Capture) -> Void) {
+        self.docManager = docManager
+        self.save = save
+        self.namespace = namespace
+    }
 
     var body: some View {
         ZStack {
@@ -161,6 +168,9 @@ struct CameraScannerView: View {
         }
         .sheet(item: $exportItems) { export in
             ActivityView(items: export.items)
+        }
+        .onDisappear {
+            save(docManager.capture)
         }
     }
 }
