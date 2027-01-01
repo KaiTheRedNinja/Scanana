@@ -7,6 +7,12 @@ This project used to be a macOS text scanning utility, but that purpose turned o
 - [x] Camera access
 - [x] Feeding the camera feed to a quadrilateral identifying model
 - [x] Warping the image given the quadrilateral
-- [ ] Auto-capture
+- [x] Auto-capture
 - [ ] Exporting images as a series of images or as a PDF
+- [ ] Persistence of captures
+- [ ] Editing prior captures
 
+Common scanner features that I probably won't implement:
+- Image rotation
+- Filters
+- OCR
