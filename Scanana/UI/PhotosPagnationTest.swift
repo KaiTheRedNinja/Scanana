@@ -42,7 +42,7 @@ struct PhotosPagnationTest: View {
     @State var oldOffset: CGFloat = 0
 
     var body: some View {
-        VStack {
+        ZStack(alignment: .bottom) {
             if let selectedFrameId, let index = pages.firstIndex(where: { $0.id == selectedFrameId }) {
                 let page = pages[index]
 
@@ -50,9 +50,9 @@ struct PhotosPagnationTest: View {
                     .aspectRatio(0.8, contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .ignoresSafeArea()
+            } else {
+                Color.clear
             }
-
-            Spacer()
 
             ZStack {
                 ForEach(pages.enumerated(), id: \.element.id) { (index, page) in
@@ -91,6 +91,15 @@ struct PhotosPagnationTest: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.vertical, 20)
+            .background {
+                Rectangle()
+                    .fill(.regularMaterial)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .overlay(alignment: .top) {
+                VStack { Divider() }
+            }
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
