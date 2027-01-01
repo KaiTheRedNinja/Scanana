@@ -7,7 +7,6 @@
 
 import Vision
 import SwiftUI
-import Collections
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
@@ -26,12 +25,13 @@ class DocumentSegmentFinder: CameraManagerDelegate {
     var isCapturing: Bool = false
 
     var autoCaptureState: AutoCaptureState = .zero
-    var capturedImages: [CapturedFrame] = []
+    var capture: Capture
 
-    init() {
+    init(capture: Capture) {
         self.camera = nil
         self.isCameraAuthorized = false
         self.context = CIContext()
+        self.capture = capture
 
         self.camera = CameraManager(delegate: self)
     }
@@ -140,7 +140,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         if totalStdev < autoCaptureThreshold {
             if autoCaptureState.meetsMinimumDuration {
                 print("Capturing!")
-                capture()
+                captureCurrentFrame()
             } else {
                 print("Not enough samples!")
             }
@@ -150,12 +150,12 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         }
     }
 
-    func capture() {
+    func captureCurrentFrame() {
         guard let currentFrame else { return }
 
         withAnimation(.bouncy) {
             isCapturing = true
-            capturedImages.append(currentFrame)
+            capture.frames.append(currentFrame)
         } completion: { [weak self] in
             guard let self else { return }
             isCapturing = false
@@ -170,7 +170,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .short
 
-        for frame in capturedImages {
+        for frame in capture.frames {
             guard let pngData = frame.crop.pngData() else {
                 print("Could not create PNG data")
                 continue
@@ -191,7 +191,7 @@ class DocumentSegmentFinder: CameraManagerDelegate {
 
     func exportPDF() -> URL? {
         do {
-            let pdfData = try ImagePDFBuilder.makePDFData(from: capturedImages.map { $0.crop })
+            let pdfData = try ImagePDFBuilder.makePDFData(from: capture.frames.map { $0.crop })
 
             let dateFormatter = DateFormatter()
             dateFormatter.dateStyle = .medium
@@ -207,40 +207,5 @@ class DocumentSegmentFinder: CameraManagerDelegate {
             print("Could not create or save PDF: \(error)")
             return nil
         }
-    }
-}
-
-struct CapturedFrame: Identifiable {
-    var id: UUID = .init()
-    var captureDate: Date = .now
-    var rawFrame: UIImage
-    var quad: NormalizedQuad
-    var crop: UIImage
-}
-
-struct AutoCaptureState {
-    var recentFrames: Deque<CapturedFrame>
-    var meetsMinimumDuration: Bool
-    var percentDone: CGFloat
-    var currentStdev: CGFloat
-
-    static let zero = AutoCaptureState(recentFrames: [], meetsMinimumDuration: false, percentDone: 0, currentStdev: 1)
-
-    mutating func add(newFrame: CapturedFrame) {
-        recentFrames.append(newFrame)
-        let removedCount = recentFrames.removeFirst(where: { Date.now.timeIntervalSince($0.captureDate) > recentFrameDuration })
-        if removedCount > 0 { meetsMinimumDuration = true }
-    }
-}
-
-extension Deque {
-    @discardableResult
-    mutating func removeFirst<E: Error>(where shouldBeRemoved: (Element) throws(E) -> Bool) throws(E) -> Int {
-        var cursor = 0
-        while cursor < self.count, try shouldBeRemoved(self[cursor]) {
-            cursor += 1
-        }
-        self.removeFirst(cursor)
-        return cursor
     }
 }

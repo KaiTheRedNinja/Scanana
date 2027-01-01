@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State var docManager: DocumentSegmentFinder = .init()
+    @State var docManager: DocumentSegmentFinder = .init(capture: .new())
     @Namespace var namespace
 
     var body: some View {

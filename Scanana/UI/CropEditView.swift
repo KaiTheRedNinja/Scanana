@@ -24,7 +24,10 @@ struct CropEditView: View {
     @State var oldOffset: CGFloat = 0
 
     private var pages: [CapturedFrame] {
-        docManager.capturedImages
+        get { docManager.capture.frames }
+        // we use this instead of set because its more efficient and saves a copy of potentially
+        // megabytes worth of UIImages
+        _modify { yield &docManager.capture.frames }
     }
 
     var body: some View {
@@ -37,12 +40,12 @@ struct CropEditView: View {
                     .scaledToFit()
                     .overlay {
                         EditableNormalizedQuadView(
-                            quad: $docManager.capturedImages[index].quad,
+                            quad: $docManager.capture.frames[index].quad,
                             rawImage: frame.rawFrame,
                             onConfirm: { newQuad in
                                 // re-crop the image
                                 guard let newFrame = docManager.processIncomingQuad(newQuad: newQuad, image: frame.rawFrame.cgImage!) else { return }
-                                docManager.capturedImages[index].crop = newFrame.crop
+                                docManager.capture.frames[index].crop = newFrame.crop
                             }
                         )
                     }
@@ -111,7 +114,7 @@ struct CropEditView: View {
                     }
             )
         }
-        .onAppear { selectedFrameId = docManager.capturedImages.last?.id }
+        .onAppear { selectedFrameId = docManager.capture.frames.last?.id }
         .sensoryFeedback(.selection, trigger: selectedFrameId)
         .toolbar {
             Button(role: .destructive) {
@@ -138,7 +141,7 @@ struct CropEditView: View {
         guard let index = pages.firstIndex(where: { $0.id == frameId }) else { return }
         withAnimation {
             // remove the item in question
-            docManager.capturedImages.remove(at: index)
+            docManager.capture.frames.remove(at: index)
 
             // if the item in question was the selected frame, we move it
             if selectedFrameId == frameId {

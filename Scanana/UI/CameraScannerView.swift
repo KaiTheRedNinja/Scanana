@@ -49,7 +49,7 @@ struct CameraScannerView: View {
                                     .matchedGeometryEffect(id: frame.id, in: namespace)
                                     .frame(width: 200, height: 200)
                                     .onTapGesture {
-                                        docManager.capture()
+                                        docManager.captureCurrentFrame()
                                     }
                             }
                         }
@@ -84,8 +84,8 @@ struct CameraScannerView: View {
                     .navigationTransition(.zoom(sourceID: "pictureStack", in: namespace))
             } label: {
                 ZStack {
-                    let totalCount = docManager.capturedImages.count
-                    ForEach(docManager.capturedImages.enumerated(), id: \.element.id) { (index, frame) in
+                    let totalCount = docManager.capture.frames.count
+                    ForEach(docManager.capture.frames.enumerated(), id: \.element.id) { (index, frame) in
                         let distFromTop = CGFloat(totalCount - index - 1)
 
                         Image(uiImage: frame.crop)
@@ -99,7 +99,7 @@ struct CameraScannerView: View {
                             .scaleEffect(pow(0.9, distFromTop))
                     }
 
-                    if docManager.capturedImages.isEmpty {
+                    if docManager.capture.frames.isEmpty {
                         Image(systemName: "rectangle.dashed")
                             .resizable()
                             .scaledToFit()
@@ -110,8 +110,8 @@ struct CameraScannerView: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    if !docManager.capturedImages.isEmpty {
-                        let circleContent = docManager.capturedImages.count <= 50 ? String(docManager.capturedImages.count) : "ellipsis"
+                    if !docManager.capture.frames.isEmpty {
+                        let circleContent = docManager.capture.frames.count <= 50 ? String(docManager.capture.frames.count) : "ellipsis"
                         Image(systemName: "\(circleContent).circle.fill")
                             .resizable()
                             .scaledToFit()
@@ -129,7 +129,7 @@ struct CameraScannerView: View {
             .contextMenu {
                 Button("Clear All", role: .destructive) {
                     withAnimation {
-                        docManager.capturedImages = []
+                        docManager.capture.frames = []
                     }
                 }
             }
@@ -148,7 +148,7 @@ struct CameraScannerView: View {
                 } label: {
                     Image(systemName: "arrow.down.document")
                 }
-                .disabled(docManager.capturedImages.isEmpty)
+                .disabled(docManager.capture.frames.isEmpty)
 
                 Button {
                     // export as a series of images
@@ -156,7 +156,7 @@ struct CameraScannerView: View {
                 } label: {
                     Image(systemName: "photo.badge.arrow.down")
                 }
-                .disabled(docManager.capturedImages.isEmpty)
+                .disabled(docManager.capture.frames.isEmpty)
             }
         }
         .sheet(item: $exportItems) { export in
