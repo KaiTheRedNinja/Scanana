@@ -19,6 +19,7 @@ struct CropEditView: View {
     @State var docManager: DocumentSegmentFinder
 
     @State var selectedFrameId: CapturedFrame.ID? = nil
+    @State var inCropMode: Bool = true
 
     @State var offset: CGFloat = 0
     @State var oldOffset: CGFloat = 0
@@ -35,22 +36,30 @@ struct CropEditView: View {
             if let selectedFrameId, let index = pages.firstIndex(where: { $0.id == selectedFrameId }) {
                 let frame = pages[index]
 
-                Image(uiImage: frame.rawFrame)
-                    .resizable()
-                    .scaledToFit()
-                    .overlay {
-                        EditableNormalizedQuadView(
-                            quad: $docManager.capture.frames[index].quad,
-                            rawImage: frame.rawFrame,
-                            onConfirm: { newQuad in
-                                // re-crop the image
-                                guard let newFrame = docManager.processIncomingQuad(newQuad: newQuad, image: frame.rawFrame.cgImage!) else { return }
-                                docManager.capture.frames[index].crop = newFrame.crop
-                            }
-                        )
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .ignoresSafeArea()
+                if inCropMode {
+                    Image(uiImage: frame.rawFrame)
+                        .resizable()
+                        .scaledToFit()
+                        .overlay {
+                            EditableNormalizedQuadView(
+                                quad: $docManager.capture.frames[index].quad,
+                                rawImage: frame.rawFrame,
+                                onConfirm: { newQuad in
+                                    // re-crop the image
+                                    guard let newFrame = docManager.processIncomingQuad(newQuad: newQuad, image: frame.rawFrame.cgImage!) else { return }
+                                    docManager.capture.frames[index].crop = newFrame.crop
+                                }
+                            )
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .ignoresSafeArea()
+                } else {
+                    Image(uiImage: frame.crop)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .ignoresSafeArea()
+                }
             } else {
                 Color.clear
             }
@@ -117,15 +126,26 @@ struct CropEditView: View {
         .onAppear { selectedFrameId = docManager.capture.frames.last?.id }
         .sensoryFeedback(.selection, trigger: selectedFrameId)
         .toolbar {
-            Button(role: .destructive) {
-                // delete the item
-                if let selectedFrameId {
-                    delete(frameId: selectedFrameId)
+            ToolbarItemGroup {
+                Button {
+                    inCropMode.toggle()
+                } label: {
+                    Image(systemName: "crop")
                 }
-            } label: {
-                Image(systemName: "trash")
+                .glassEffect(.regular.tint(inCropMode ? Color.accentColor : nil), in: .circle)
             }
-            .disabled(selectedFrameId == nil)
+
+            ToolbarItemGroup {
+                Button(role: .destructive) {
+                    // delete the item
+                    if let selectedFrameId {
+                        delete(frameId: selectedFrameId)
+                    }
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .disabled(selectedFrameId == nil)
+            }
         }
     }
 
