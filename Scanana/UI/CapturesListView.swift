@@ -40,19 +40,24 @@ struct CapturesListView: View {
                     if let capture = capturesManager.captureFor(manifest: manifest) {
                         GroupBox {
                             HStack {
-                                VStack(alignment: .leading) {
-                                    Text("Created on \(manifest.creationDate.formatted())")
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 10) {
-                                            ForEach(capture.frames) { frame in
-                                                Image(uiImage: frame.crop)
-                                                    .resizable()
-                                                    .scaledToFit()
+                                NavigationLink(value: Destination.view(capture)) {
+                                    VStack(alignment: .leading) {
+                                        Text("Created on \(manifest.creationDate.formatted())")
+                                        ScrollView(.horizontal, showsIndicators: false) {
+                                            HStack(spacing: 10) {
+                                                ForEach(capture.frames) { frame in
+                                                    Image(uiImage: frame.crop)
+                                                        .resizable()
+                                                        .scaledToFit()
+                                                }
                                             }
                                         }
+                                        .frame(height: 50)
                                     }
-                                    .frame(height: 50)
+                                    .foregroundStyle(.primary)
                                 }
+                                .foregroundStyle(.primary)
+                                .buttonStyle(.plain)
 
                                 VStack {
                                     Spacer()
@@ -84,12 +89,6 @@ struct CapturesListView: View {
 
                                     NavigationLink(value: Destination.edit(capture)) {
                                         Image(systemName: "plus")
-                                    }
-
-                                    Spacer()
-
-                                    NavigationLink(value: Destination.view(capture)) {
-                                        Image(systemName: "eye")
                                     }
 
                                     Spacer()
