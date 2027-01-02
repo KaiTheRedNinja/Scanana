@@ -96,6 +96,19 @@ struct CapturesListView: View {
                             }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .contextMenu {
+                            Button("Delete", role: .destructive) {
+                                // deletes the capture by removing all of its frames
+                                withAnimation {
+                                    capturesManager.updateCapture(
+                                        to: .init(
+                                            manifest: .init(id: capture.id, creationDate: .distantPast, lastSaveDate: .distantPast),
+                                            frames: []
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
