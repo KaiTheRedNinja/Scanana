@@ -1,0 +1,81 @@
+{
+  "fill" : {
+    "automatic-gradient" : "srgb:1.00000,0.99398,0.89213,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "Ellipse 1.svg",
+          "name" : "Ellipse 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              203.5,
+              -289.25
+            ]
+          }
+        },
+        {
+          "image-name" : "Ellipse 1.svg",
+          "name" : "Ellipse 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -128,
+              172.00000000000006
+            ]
+          }
+        },
+        {
+          "image-name" : "Ellipse 1.svg",
+          "name" : "Ellipse 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              174.5,
+              343.25
+            ]
+          }
+        },
+        {
+          "image-name" : "Ellipse 1.svg",
+          "name" : "Ellipse 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -249,
+              -190
+            ]
+          }
+        },
+        {
+          "fill" : "none",
+          "image-name" : "Rectangle 1.svg",
+          "name" : "Rectangle 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -28,
+              28.25
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
