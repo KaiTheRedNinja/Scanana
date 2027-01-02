@@ -11,6 +11,8 @@ struct CapturesListView: View {
     @State var capturesManager: CapturesManager = .init()
     @Namespace var namespace
 
+    @State private var exportItems: ShareablePayload? = nil
+
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 20) {
@@ -55,12 +57,28 @@ struct CapturesListView: View {
                                 VStack {
                                     Spacer()
 
-                                    Button {
-                                        // TODO: attach export products
-                                        print("Exporting!")
+                                    Menu {
+                                        Button {
+                                            // export as a PDF
+                                            guard let representation = capture.exportPDF() else {
+                                                print("Could not export PDF")
+                                                return
+                                            }
+                                            exportItems = .init(one: representation)
+                                        } label: {
+                                            Label("Export as PDF", systemImage: "arrow.down.document")
+                                        }
+
+                                        Button {
+                                            // export as a series of images
+                                            exportItems = .init(items: capture.exportImageArray())
+                                        } label: {
+                                            Label("Export as ^[\(capture.frames.count) image](inflect: true)", systemImage: "photo.badge.arrow.down")
+                                        }
                                     } label: {
                                         Image(systemName: "square.and.arrow.up")
                                     }
+                                    .disabled(capture.frames.isEmpty)
 
                                     Spacer()
 
@@ -88,6 +106,9 @@ struct CapturesListView: View {
         }
         .navigationDestination(for: Capture.self) { capture in
             CameraScannerView(docManager: .init(capture: capture), namespace: namespace, save: capturesManager.updateCapture(to:))
+        }
+        .sheet(item: $exportItems) { export in
+            ActivityView(items: export.items)
         }
     }
 }

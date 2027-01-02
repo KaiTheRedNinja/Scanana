@@ -147,7 +147,7 @@ struct CameraScannerView: View {
             ToolbarItemGroup {
                 Button {
                     // export as a PDF
-                    guard let representation = docManager.exportPDF() else {
+                    guard let representation = docManager.capture.exportPDF() else {
                         print("Could not export PDF")
                         return
                     }
@@ -159,7 +159,7 @@ struct CameraScannerView: View {
 
                 Button {
                     // export as a series of images
-                    exportItems = .init(items: docManager.exportImageArray())
+                    exportItems = .init(items: docManager.capture.exportImageArray())
                 } label: {
                     Image(systemName: "photo.badge.arrow.down")
                 }
