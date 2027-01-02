@@ -16,11 +16,11 @@ struct Capture: Identifiable, Codable, Hashable {
         .init(manifest: .new(), frames: [])
     }
 
-    func exportImageArray() -> [URL] {
+    func exportImageArray(filter: ((CapturedFrame) -> Bool)? = nil) -> [URL] {
         var urls: [URL] = []
         let tempDir = FileManager.default.temporaryDirectory
 
-        for frame in frames {
+        for frame in frames where filter?(frame) ?? true {
             guard let pngData = frame.crop.pngData() else {
                 print("Could not create PNG data")
                 continue

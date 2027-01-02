@@ -16,7 +16,7 @@ struct CapturesListView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 20) {
-                NavigationLink(value: Capture.new()) {
+                NavigationLink(value: Destination.edit(Capture.new())) {
                     HStack {
                         Image(systemName: "plus")
                         Spacer()
@@ -82,8 +82,14 @@ struct CapturesListView: View {
 
                                     Spacer()
 
-                                    NavigationLink(value: capture) {
+                                    NavigationLink(value: Destination.edit(capture)) {
                                         Image(systemName: "plus")
+                                    }
+
+                                    Spacer()
+
+                                    NavigationLink(value: Destination.view(capture)) {
+                                        Image(systemName: "eye")
                                     }
 
                                     Spacer()
@@ -104,11 +110,21 @@ struct CapturesListView: View {
         .onDisappear {
             capturesManager.saveAll()
         }
-        .navigationDestination(for: Capture.self) { capture in
-            CameraScannerView(docManager: .init(capture: capture), namespace: namespace, save: capturesManager.updateCapture(to:))
+        .navigationDestination(for: Destination.self) { destination in
+            switch destination {
+            case let .edit(capture):
+                CameraScannerView(docManager: .init(capture: capture), namespace: namespace, save: capturesManager.updateCapture(to:))
+            case let .view(capture):
+                CropEditView(docManager: .init(capture: capture), inCropMode: false)
+            }
         }
         .sheet(item: $exportItems) { export in
             ActivityView(items: export.items)
         }
+    }
+
+    enum Destination: Hashable {
+        case edit(Capture)
+        case view(Capture)
     }
 }

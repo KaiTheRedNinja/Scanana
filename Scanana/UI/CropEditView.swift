@@ -24,6 +24,8 @@ struct CropEditView: View {
     @State var offset: CGFloat = 0
     @State var oldOffset: CGFloat = 0
 
+    @State private var exportItems: ShareablePayload? = nil
+
     private var pages: [CapturedFrame] {
         get { docManager.capture.frames }
         // we use this instead of set because its more efficient and saves a copy of potentially
@@ -126,26 +128,57 @@ struct CropEditView: View {
         .onAppear { selectedFrameId = docManager.capture.frames.last?.id }
         .sensoryFeedback(.selection, trigger: selectedFrameId)
         .toolbar {
-            ToolbarItemGroup {
-                Button {
-                    inCropMode.toggle()
-                } label: {
-                    Image(systemName: "crop")
-                }
-                .glassEffect(.regular.tint(inCropMode ? Color.accentColor : nil), in: .circle)
+            Button {
+                inCropMode.toggle()
+            } label: {
+                Image(systemName: "crop")
             }
+            .glassEffect(.regular.tint(inCropMode ? Color.accentColor : nil), in: .circle)
 
-            ToolbarItemGroup {
-                Button(role: .destructive) {
-                    // delete the item
-                    if let selectedFrameId {
-                        delete(frameId: selectedFrameId)
+            Button(role: .destructive) {
+                // delete the item
+                if let selectedFrameId {
+                    delete(frameId: selectedFrameId)
+                }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .disabled(selectedFrameId == nil)
+
+            if let selectedFrameId {
+                Menu {
+                    Button {
+                        // export as a PDF
+                        guard let representation = docManager.capture.exportPDF() else {
+                            print("Could not export PDF")
+                            return
+                        }
+                        exportItems = .init(one: representation)
+                    } label: {
+                        Label("Export all as PDF", systemImage: "arrow.down.document")
+                    }
+
+                    Button {
+                        // export as a series of images
+                        exportItems = .init(items: docManager.capture.exportImageArray())
+                    } label: {
+                        Label("Export all as ^[\(docManager.capture.frames.count) image](inflect: true)", systemImage: "photo.on.rectangle")
+                    }
+
+                    Button {
+                        // export as a series of images
+                        exportItems = .init(items: docManager.capture.exportImageArray(filter: { $0.id == selectedFrameId }))
+                    } label: {
+                        Label("Export just this picture", systemImage: "photo")
                     }
                 } label: {
-                    Image(systemName: "trash")
+                    Image(systemName: "square.and.arrow.up")
                 }
-                .disabled(selectedFrameId == nil)
+                .disabled(docManager.capture.frames.isEmpty)
             }
+        }
+        .sheet(item: $exportItems) { export in
+            ActivityView(items: export.items)
         }
     }
 
